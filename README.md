@@ -38,3 +38,24 @@ Release APK (local build, no EAS account needed):
 npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease
 ```
+
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+
+### Building on Windows
+
+React Native's C++ build creates deeply nested paths that exceed 260 characters.
+Two things are needed:
+
+1. Keep the project in a short folder (for example `D:\dev\gym-tracker`) and
+   enable Windows long paths (`LongPathsEnabled = 1`).
+2. Use a CMake whose bundled ninja supports long paths (3.31 or newer; the
+   SDK default 3.22.1 does not). Install it with
+   `sdkmanager "cmake;3.31.6"` and point Gradle to it in
+   `android/local.properties` (machine-local, not committed):
+
+   ```properties
+   cmake.dir=C\:/Users/<you>/AppData/Local/Android/Sdk/cmake/3.31.6
+   ```
+
+   Note: `npx expo prebuild --clean` deletes `android/`, so re-add this line
+   after a clean prebuild.
