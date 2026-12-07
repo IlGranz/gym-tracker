@@ -1,0 +1,44 @@
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { initDb } from '../lib/db';
+import { C } from '../lib/theme';
+import { setupNotifications } from '../lib/timer';
+
+// The database must exist before any screen renders, so this runs at import.
+initDb();
+
+const theme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: C.accent,
+    background: C.bg,
+    card: C.bg,
+    text: C.text,
+    border: C.border,
+  },
+};
+
+export default function RootLayout() {
+  useEffect(() => {
+    setupNotifications().catch((e) => console.warn('Notification setup failed', e));
+  }, []);
+
+  return (
+    <ThemeProvider value={theme}>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: C.bg },
+          headerTintColor: C.text,
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: C.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="allenamento" options={{ title: 'Allenamento' }} />
+      </Stack>
+    </ThemeProvider>
+  );
+}

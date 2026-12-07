@@ -139,6 +139,15 @@ export function activeWorkout(): Workout | null {
   return db.getFirstSync<Workout>('SELECT * FROM workouts WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1');
 }
 
+/** Start time of the latest finished workout for each routine id. */
+export function lastWorkoutByRoutine(): Map<number, number> {
+  const rows = db.getAllSync<{ routine_id: number; last: number }>(
+    `SELECT routine_id, MAX(started_at) AS last FROM workouts
+     WHERE routine_id IS NOT NULL AND ended_at IS NOT NULL GROUP BY routine_id`,
+  );
+  return new Map(rows.map((r) => [r.routine_id, r.last]));
+}
+
 /**
  * Starts a workout, copying the routine's exercises and creating empty sets.
  * Pass null for a free workout with no exercises yet.
