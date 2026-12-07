@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -5,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtShortDate, fmtTime } from '../../lib/format';
+import { importWorkouts, parseImportFile, previewImport } from '../../lib/importData';
 import { getSetting, setSetting, SETTING_KEEP_AWAKE } from '../../lib/repo';
 import {
   isConfigured,
@@ -15,6 +17,7 @@ import {
   SETTING_LAST_SYNC,
   SETTING_SECRET,
   SETTING_URL,
+  syncInBackground,
   syncPending,
   testConnection,
   toCsv,
@@ -60,6 +63,37 @@ export default function SettingsScreen() {
       await file.write(csv);
       await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: name });
     });
+
+  const pickImport = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'] });
+      if (res.canceled || !res.assets[0]) return;
+      const file = parseImportFile(await new File(res.assets[0].uri).text());
+      const p = previewImport(file);
+      if (p.workouts === 0) {
+        Alert.alert('Niente da importare', 'Tutti gli allenamenti del file sono già nell’app.');
+        return;
+      }
+      const dup = p.duplicates ? `\n${p.duplicates} già presenti verranno saltati.` : '';
+      Alert.alert('Importare?', `${p.workouts} allenamenti, ${p.sets} serie.${dup}`, [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Importa',
+          onPress: () => {
+            const s = importWorkouts(file);
+            const created = s.newExercises.length ? `\nNuovi esercizi: ${s.newExercises.join(', ')}.` : '';
+            const sync = isConfigured() ? '\nOra li invio a Google Fogli.' : '';
+            Alert.alert('Fatto', `Importati ${s.workouts} allenamenti (${s.sets} serie).${created}${sync}`);
+            setStatus(readStatus());
+            // Refresh the pending count once the background send is done.
+            syncInBackground().finally(() => setStatus(readStatus()));
+          },
+        },
+      ]);
+    } catch (e) {
+      Alert.alert('Errore', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -183,11 +217,12 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <SectionTitle>Esporta</SectionTitle>
+        <SectionTitle>Dati</SectionTitle>
         <View style={styles.row}>
           <Button title="CSV allenamenti" small variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('workouts')} />
           <Button title="CSV misure" small variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('measurements')} />
         </View>
+        <Button title="Importa allenamenti (file JSON)" small variant="ghost" style={{ marginTop: 10 }} onPress={pickImport} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

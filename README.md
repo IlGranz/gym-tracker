@@ -16,6 +16,9 @@ The app UI is in Italian; the code and docs are in English.
   [google-apps-script/README.md](google-apps-script/README.md)), plus CSV export
 - **Routines editor** (exercises, sets, target RIR, rest), preloaded with an
   upper/lower (Torso/Limbs) A/B split
+- **Import of past workouts** from a JSON file (Altro → Importa allenamenti);
+  [tools/sheet-import](tools/sheet-import/README.md) converts the original
+  training spreadsheet into that format
 
 All data is stored on the phone (SQLite), so the app works offline in the gym.
 

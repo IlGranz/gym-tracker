@@ -249,9 +249,9 @@ async function doSync(full: boolean) {
 }
 
 /** Fire-and-forget sync; failures are kept as pending and retried later. */
-export function syncInBackground() {
-  if (!isConfigured()) return;
-  syncPending().catch((e) => console.warn('Sheets sync failed', e));
+export function syncInBackground(): Promise<void> {
+  if (!isConfigured()) return Promise.resolve();
+  return syncPending().catch((e) => console.warn('Sheets sync failed', e));
 }
 
 // ---------------------------------------------------------------------------
