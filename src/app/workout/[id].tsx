@@ -6,6 +6,7 @@ import { Button, Card, Muted, Placeholder } from '../../components/ui';
 import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
 import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
+import { syncInBackground } from '../../lib/sheets';
 import { C } from '../../lib/theme';
 
 /** A finished workout: summary, every set, edit and delete. */
@@ -29,6 +30,7 @@ export default function WorkoutDetailScreen() {
 
   const stopEditing = () => {
     markUnsynced(workoutId);
+    syncInBackground();
     setEditing(false);
     setVersion((v) => v + 1);
   };
@@ -41,6 +43,7 @@ export default function WorkoutDetailScreen() {
         style: 'destructive',
         onPress: () => {
           deleteWorkout(workoutId);
+          syncInBackground();
           router.back();
         },
       },

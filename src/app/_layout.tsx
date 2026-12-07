@@ -2,6 +2,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { initDb } from '../lib/db';
+import { syncInBackground } from '../lib/sheets';
 import { C } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
 
@@ -23,6 +24,8 @@ const theme = {
 export default function RootLayout() {
   useEffect(() => {
     setupNotifications().catch((e) => console.warn('Notification setup failed', e));
+    // Send anything that could not be sent earlier (e.g. no signal in the gym).
+    syncInBackground();
   }, []);
 
   return (

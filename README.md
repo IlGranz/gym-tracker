@@ -3,7 +3,7 @@
 A personal workout tracker for Android, built with Expo / React Native.
 The app UI is in Italian; the code and docs are in English.
 
-## Planned features
+## Features
 
 - Workout logging with weight, reps and **RIR** (reps in reserve) for every set
 - Values from the previous session shown as hints while logging
@@ -11,9 +11,11 @@ The app UI is in Italian; the code and docs are in English.
   (scheduled as an exact Android alarm, so battery savers do not delay it)
 - **Personal records**: heaviest weight, estimated 1RM (RIR-adjusted), max reps
 - **Calendar** of training days and full **workout history**
-- **Body measurements** page
-- **Google Sheets sync** through a small Apps Script web app, plus CSV export
-- Routines editor, preloaded with an upper/lower (Torso/Limbs) A/B split
+- **Body measurements** page with charts
+- **Google Sheets sync** through a small Apps Script web app (see
+  [google-apps-script/README.md](google-apps-script/README.md)), plus CSV export
+- Routines preloaded with an upper/lower (Torso/Limbs) A/B split
+  (a routines editor is planned)
 
 All data is stored on the phone (SQLite), so the app works offline in the gym.
 

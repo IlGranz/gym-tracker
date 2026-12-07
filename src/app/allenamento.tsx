@@ -1,16 +1,20 @@
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
-import { useRef, useState } from 'react';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { Button, Placeholder } from '../components/ui';
 import { WorkoutEditor, type SetCompletedInfo } from '../components/WorkoutEditor';
 import { fmtClock } from '../lib/format';
-import { activeWorkout, deleteWorkout, finishWorkout, workoutSets } from '../lib/repo';
+import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
+import { syncInBackground } from '../lib/sheets';
 import { detectPRs, type PRHit } from '../lib/stats';
 import { C } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
+
+const KEEP_AWAKE_TAG = 'workout';
 
 /** How long the "new record" banner stays on screen. */
 const PR_BANNER_MS = 4500;
@@ -22,6 +26,15 @@ export default function WorkoutScreen() {
   const insets = useSafeAreaInsets();
   const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
   const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Optional: keep the screen on while this screen is open.
+  useEffect(() => {
+    if (getSetting(SETTING_KEEP_AWAKE) !== '1') return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, []);
 
   if (!workout) {
     return <Placeholder title="Nessun allenamento in corso" text="Inizia una scheda dalla schermata Allenamento." />;
@@ -45,6 +58,7 @@ export default function WorkoutScreen() {
         onPress: () => {
           finishWorkout(workout.id);
           stopRest();
+          syncInBackground();
           // Show the summary in place of the workout screen.
           router.replace(`/workout/${workout.id}`);
         },

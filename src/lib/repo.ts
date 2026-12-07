@@ -1,9 +1,12 @@
 import { db } from './db';
-import type { Exercise, Routine, RoutineItem, SetRow, Workout, WorkoutItem } from './types';
+import type { Exercise, Measurement, MeasurementField, Routine, RoutineItem, SetRow, Workout, WorkoutItem } from './types';
 
 // ---------------------------------------------------------------------------
 // Settings (simple key/value store)
 // ---------------------------------------------------------------------------
+
+/** '1' keeps the screen on during a workout. */
+export const SETTING_KEEP_AWAKE = 'keep_awake';
 
 export function getSetting(key: string): string | null {
   return db.getFirstSync<{ value: string | null }>('SELECT value FROM settings WHERE key = ?', key)?.value ?? null;
@@ -264,7 +267,10 @@ export function finishWorkout(workoutId: number) {
 }
 
 export function deleteWorkout(workoutId: number) {
+  const w = getWorkout(workoutId);
   db.runSync('DELETE FROM workouts WHERE id = ?', workoutId);
+  // Finished workouts may already be in Google Sheets: remember to remove them.
+  if (w?.ended_at != null) queueDeletion('workouts', workoutId);
 }
 
 export function markUnsynced(workoutId: number) {
@@ -350,3 +356,80 @@ function swapPositions(
     order.forEach((rowId, pos) => db.runSync(`UPDATE ${table} SET position = ? WHERE id = ?`, pos, rowId));
   });
 }
+
+// ---------------------------------------------------------------------------
+// Body measurements (one entry per day)
+// ---------------------------------------------------------------------------
+
+export function listMeasurements(): Measurement[] {
+  return db.getAllSync<Measurement>('SELECT * FROM measurements ORDER BY date DESC, id DESC');
+}
+
+export function getMeasurementByDate(date: string): Measurement | null {
+  return db.getFirstSync<Measurement>('SELECT * FROM measurements WHERE date = ? ORDER BY id DESC LIMIT 1', date);
+}
+
+/** Saves the entry for a day, replacing any existing one for the same date. */
+export function saveMeasurement(date: string, values: Record<MeasurementField, number | null>, notes: string | null) {
+  const existing = getMeasurementByDate(date);
+  const fields = MEASUREMENT_FIELDS.map((f) => f.key);
+  const params = [...fields.map((k) => values[k]), notes];
+  if (existing) {
+    db.runSync(
+      `UPDATE measurements SET ${fields.map((k) => `${k} = ?`).join(', ')}, notes = ?, synced = 0 WHERE id = ?`,
+      ...params,
+      existing.id,
+    );
+  } else {
+    db.runSync(
+      `INSERT INTO measurements (date, ${fields.join(', ')}, notes) VALUES (?, ${fields.map(() => '?').join(', ')}, ?)`,
+      date,
+      ...params,
+    );
+  }
+}
+
+export function deleteMeasurement(id: number) {
+  db.runSync('DELETE FROM measurements WHERE id = ?', id);
+  queueDeletion('measurements', id);
+}
+
+// ---------------------------------------------------------------------------
+// Deletions waiting to be sent to Google Sheets
+// ---------------------------------------------------------------------------
+
+export type PendingDeletions = { workouts: number[]; measurements: number[] };
+
+const PENDING_DELETIONS_KEY = 'pending_deletions';
+
+export function getPendingDeletions(): PendingDeletions {
+  try {
+    const raw = getSetting(PENDING_DELETIONS_KEY);
+    if (raw) return { workouts: [], measurements: [], ...JSON.parse(raw) };
+  } catch {
+    // Corrupt value: start over.
+  }
+  return { workouts: [], measurements: [] };
+}
+
+export function setPendingDeletions(p: PendingDeletions) {
+  setSetting(PENDING_DELETIONS_KEY, JSON.stringify(p));
+}
+
+function queueDeletion(kind: keyof PendingDeletions, id: number) {
+  const p = getPendingDeletions();
+  if (!p[kind].includes(id)) p[kind].push(id);
+  setPendingDeletions(p);
+}
+
+/** Display order, labels and units of the measurement fields. */
+export const MEASUREMENT_FIELDS: { key: MeasurementField; label: string; unit: string }[] = [
+  { key: 'weight', label: 'Peso', unit: 'kg' },
+  { key: 'bodyfat', label: '% grasso', unit: '%' },
+  { key: 'waist', label: 'Vita', unit: 'cm' },
+  { key: 'hips', label: 'Fianchi', unit: 'cm' },
+  { key: 'chest', label: 'Petto', unit: 'cm' },
+  { key: 'arm', label: 'Braccio', unit: 'cm' },
+  { key: 'thigh', label: 'Coscia', unit: 'cm' },
+  { key: 'calf', label: 'Polpaccio', unit: 'cm' },
+];
