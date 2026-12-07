@@ -1,4 +1,8 @@
 /**
+ * @OnlyCurrentDoc  Limits the authorization to this spreadsheet only.
+ */
+
+/**
  * Gym Tracker -> Google Sheets bridge.
  *
  * Paste this file into Extensions > Apps Script of the target spreadsheet and
