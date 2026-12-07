@@ -88,8 +88,14 @@ export function renameRoutine(id: number, name: string) {
   db.runSync('UPDATE routines SET name = ? WHERE id = ?', name.trim(), id);
 }
 
+/** Deletes a routine. Past workouts keep their data but lose the link. */
 export function deleteRoutine(id: number) {
   db.runSync('DELETE FROM routines WHERE id = ?', id);
+}
+
+/** Moves a routine up (-1) or down (+1) in the list. */
+export function moveRoutine(id: number, dir: -1 | 1) {
+  swapPositions(listRoutines(), id, dir, 'routines');
 }
 
 export function addRoutineItem(routineId: number, exerciseId: number) {
@@ -345,7 +351,7 @@ function swapPositions(
   rows: { id: number }[],
   id: number,
   dir: -1 | 1,
-  table: 'routine_items' | 'workout_items',
+  table: 'routines' | 'routine_items' | 'workout_items',
 ) {
   const i = rows.findIndex((r) => r.id === id);
   const j = i + dir;

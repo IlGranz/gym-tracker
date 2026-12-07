@@ -14,8 +14,8 @@ The app UI is in Italian; the code and docs are in English.
 - **Body measurements** page with charts
 - **Google Sheets sync** through a small Apps Script web app (see
   [google-apps-script/README.md](google-apps-script/README.md)), plus CSV export
-- Routines preloaded with an upper/lower (Torso/Limbs) A/B split
-  (a routines editor is planned)
+- **Routines editor** (exercises, sets, target RIR, rest), preloaded with an
+  upper/lower (Torso/Limbs) A/B split
 
 All data is stored on the phone (SQLite), so the app works offline in the gym.
 

@@ -69,6 +69,7 @@ export default function HomeScreen() {
       </View>
 
       <Button title="Allenamento libero" variant="secondary" style={{ marginTop: 16 }} onPress={() => start(null)} />
+      <Button title="Modifica schede" variant="ghost" style={{ marginTop: 4 }} onPress={() => router.push('/schede')} />
     </ScrollView>
   );
 }
