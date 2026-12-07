@@ -67,6 +67,19 @@ export function fmtRest(sec: number): string {
   return `${Math.floor(sec / 60)}:${pad(sec % 60)} min`;
 }
 
+/** Training volume: "850 kg", "4.2 t". */
+export function fmtVolume(kg: number): string {
+  if (kg >= 1000) return `${fmtNum(Math.round(kg / 100) / 10)} t`;
+  return `${Math.round(kg)} kg`;
+}
+
+/** A set as "82.5 × 3 @0" (weight optional, RIR optional). */
+export function fmtSet(weight: number | null, reps: number | null, rir: number | null): string {
+  const w = weight != null && weight > 0 ? `${fmtNum(weight)} × ` : '';
+  const r = rir != null ? ` @${fmtNum(rir)}` : '';
+  return `${w}${reps ?? '—'}${r}`;
+}
+
 /** "oggi", "ieri", "3 giorni fa". */
 export function fmtAgo(ts: number): string {
   const days = Math.round((startOfDay(Date.now()) - startOfDay(ts)) / 86400000);

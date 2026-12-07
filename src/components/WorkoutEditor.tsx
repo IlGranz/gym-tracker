@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { ReactNode, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
@@ -255,6 +256,7 @@ function SetRowView({
     setRir(ri);
     save(w, r, ri);
     setDone(set.id, true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onCompleted(set);
   };
 

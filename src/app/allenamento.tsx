@@ -1,20 +1,27 @@
+import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { Button, Placeholder } from '../components/ui';
-import { WorkoutEditor } from '../components/WorkoutEditor';
+import { WorkoutEditor, type SetCompletedInfo } from '../components/WorkoutEditor';
 import { fmtClock } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, workoutSets } from '../lib/repo';
+import { detectPRs, type PRHit } from '../lib/stats';
 import { C } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
+
+/** How long the "new record" banner stays on screen. */
+const PR_BANNER_MS = 4500;
 
 /** The workout in progress. */
 export default function WorkoutScreen() {
   const [workout] = useState(activeWorkout);
   const now = useNow(1000, workout != null);
   const insets = useSafeAreaInsets();
+  const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
+  const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (!workout) {
     return <Placeholder title="Nessun allenamento in corso" text="Inizia una scheda dalla schermata Allenamento." />;
@@ -38,7 +45,8 @@ export default function WorkoutScreen() {
         onPress: () => {
           finishWorkout(workout.id);
           stopRest();
-          leave();
+          // Show the summary in place of the workout screen.
+          router.replace(`/workout/${workout.id}`);
         },
       },
     ]);
@@ -48,6 +56,16 @@ export default function WorkoutScreen() {
     deleteWorkout(workout.id);
     stopRest();
     leave();
+  };
+
+  const onSetCompleted = (info: SetCompletedInfo) => {
+    startRest(info.item.rest_sec, info.nextLabel);
+    const hits = detectPRs(info.set.id);
+    if (hits.length === 0) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setPr({ exercise: info.item.name, hits });
+    if (prTimer.current) clearTimeout(prTimer.current);
+    prTimer.current = setTimeout(() => setPr(null), PR_BANNER_MS);
   };
 
   const discard = () =>
@@ -67,7 +85,7 @@ export default function WorkoutScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <WorkoutEditor
           workoutId={workout.id}
-          onSetCompleted={({ item, nextLabel }) => startRest(item.rest_sec, nextLabel)}
+          onSetCompleted={onSetCompleted}
           header={(stats) => (
             <View style={styles.stats}>
               <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
@@ -81,6 +99,12 @@ export default function WorkoutScreen() {
       <View style={{ paddingBottom: insets.bottom }}>
         <RestTimerBar />
       </View>
+      {pr && (
+        <Pressable style={styles.prBanner} onPress={() => setPr(null)}>
+          <Text style={styles.prTitle}>🏆 Nuovo record · {pr.exercise}</Text>
+          <Text style={styles.prText}>{pr.hits.map((h) => `${h.label} ${h.value}`).join('  ·  ')}</Text>
+        </Pressable>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -100,4 +124,18 @@ const styles = StyleSheet.create({
   stat: { flex: 1, backgroundColor: C.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: C.border },
   statValue: { color: C.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statLabel: { color: C.muted, fontSize: 12, marginTop: 2 },
+  prBanner: {
+    position: 'absolute',
+    top: 10,
+    left: 12,
+    right: 12,
+    backgroundColor: '#2B240A',
+    borderColor: C.gold,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 14,
+    elevation: 8,
+  },
+  prTitle: { color: C.gold, fontSize: 16, fontWeight: '800' },
+  prText: { color: C.text, fontSize: 14, marginTop: 4 },
 });

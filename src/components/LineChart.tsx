@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { fmtNum, fmtShortDate } from '../lib/format';
+import { C } from '../lib/theme';
+
+export type ChartPoint = { x: number; y: number };
+
+/** Minimal line chart: points spaced by time, min/max labels on the y axis. */
+export function LineChart({
+  points,
+  height = 160,
+  unit = '',
+  color = C.accent,
+}: {
+  points: ChartPoint[];
+  height?: number;
+  unit?: string;
+  color?: string;
+}) {
+  const [width, setWidth] = useState(0);
+
+  if (points.length < 2) {
+    return (
+      <View style={[styles.empty, { height: height / 2 }]}>
+        <Text style={styles.emptyText}>Servono almeno 2 sessioni per il grafico</Text>
+      </View>
+    );
+  }
+
+  const pad = { top: 12, bottom: 12, left: 6, right: 6 };
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  let minY = Math.min(...ys);
+  let maxY = Math.max(...ys);
+  if (minY === maxY) {
+    minY -= 1;
+    maxY += 1;
+  }
+  const w = Math.max(1, width - pad.left - pad.right);
+  const h = height - pad.top - pad.bottom;
+  const sx = (x: number) => pad.left + (maxX === minX ? w / 2 : ((x - minX) / (maxX - minX)) * w);
+  const sy = (y: number) => pad.top + h - ((y - minY) / (maxY - minY)) * h;
+  const coords = points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ');
+
+  return (
+    <View>
+      <View style={styles.yLabels}>
+        <Text style={styles.label}>
+          max {fmtNum(Math.round(Math.max(...ys) * 10) / 10)}
+          {unit}
+        </Text>
+        <Text style={styles.label}>
+          min {fmtNum(Math.round(Math.min(...ys) * 10) / 10)}
+          {unit}
+        </Text>
+      </View>
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
+        {width > 0 && (
+          <Svg width={width} height={height}>
+            <Line x1={0} x2={width} y1={sy(maxY)} y2={sy(maxY)} stroke={C.border} strokeWidth={1} />
+            <Line x1={0} x2={width} y1={sy(minY)} y2={sy(minY)} stroke={C.border} strokeWidth={1} />
+            <Polyline points={coords} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" />
+            {points.map((p, i) => (
+              <Circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={3.5} fill={color} />
+            ))}
+          </Svg>
+        )}
+      </View>
+      <View style={styles.xLabels}>
+        <Text style={styles.label}>{fmtShortDate(minX)}</Text>
+        <Text style={styles.label}>{fmtShortDate(maxX)}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  empty: { alignItems: 'center', justifyContent: 'center' },
+  emptyText: { color: C.faint, fontSize: 13 },
+  yLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  xLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  label: { color: C.faint, fontSize: 11 },
+});

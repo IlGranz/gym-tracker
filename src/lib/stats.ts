@@ -1,0 +1,203 @@
+import { db } from './db';
+
+/**
+ * History, records and personal-record (PR) detection.
+ * Only completed sets (done = 1) count anywhere in this module.
+ */
+
+/** Estimated one-rep max (Epley), adjusted for RIR: reps + RIR = reps to failure. */
+export function e1rm(weight: number | null, reps: number | null, rir: number | null): number | null {
+  if (!weight || weight <= 0 || !reps || reps <= 0) return null;
+  const toFailure = reps + Math.max(0, rir ?? 0);
+  if (toFailure <= 1) return weight;
+  return weight * (1 + toFailure / 30);
+}
+
+// ---------------------------------------------------------------------------
+// Workout history
+// ---------------------------------------------------------------------------
+
+export type WorkoutSummary = {
+  id: number;
+  name: string;
+  routine_id: number | null;
+  /** Position of the routine, used to pick its color; null for free workouts. */
+  routine_position: number | null;
+  started_at: number;
+  ended_at: number;
+  exercises: number;
+  sets: number;
+  /** Sum of weight × reps over completed sets, in kg. */
+  volume: number;
+};
+
+export function listWorkoutSummaries(): WorkoutSummary[] {
+  return db.getAllSync<WorkoutSummary>(
+    `SELECT w.id, w.name, w.routine_id, r.position AS routine_position, w.started_at, w.ended_at,
+            COUNT(DISTINCT wi.id) AS exercises,
+            COUNT(s.id) AS sets,
+            COALESCE(SUM(COALESCE(s.weight, 0) * COALESCE(s.reps, 0)), 0) AS volume
+     FROM workouts w
+     LEFT JOIN routines r ON r.id = w.routine_id
+     LEFT JOIN workout_items wi ON wi.workout_id = w.id
+     LEFT JOIN sets s ON s.item_id = wi.id AND s.done = 1
+     WHERE w.ended_at IS NOT NULL
+     GROUP BY w.id
+     ORDER BY w.started_at DESC`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Per-exercise history and records
+// ---------------------------------------------------------------------------
+
+export type HistorySet = {
+  set_id: number;
+  workout_id: number;
+  started_at: number;
+  idx: number;
+  weight: number | null;
+  reps: number | null;
+  rir: number | null;
+};
+
+/** All completed sets of an exercise, oldest first. */
+export function exerciseSets(exerciseId: number): HistorySet[] {
+  return db.getAllSync<HistorySet>(
+    `SELECT s.id AS set_id, w.id AS workout_id, w.started_at, s.idx, s.weight, s.reps, s.rir
+     FROM sets s
+     JOIN workout_items wi ON wi.id = s.item_id
+     JOIN workouts w ON w.id = wi.workout_id
+     WHERE wi.exercise_id = ? AND s.done = 1
+     ORDER BY w.started_at, wi.position, s.idx`,
+    exerciseId,
+  );
+}
+
+export type RecordEntry = { value: number; set: HistorySet };
+
+export type Records = {
+  /** Heaviest weight lifted (extra load for body-weight exercises). */
+  maxWeight?: RecordEntry;
+  /** Best RIR-adjusted estimated 1RM. */
+  bestE1rm?: RecordEntry;
+  /** Most reps in a single set. */
+  maxReps?: RecordEntry;
+  /** Best weight × reps in a single set. */
+  bestSetVolume?: RecordEntry;
+};
+
+export function computeRecords(sets: HistorySet[]): Records {
+  const rec: Records = {};
+  const better = (key: keyof Records, value: number | null, set: HistorySet) => {
+    if (value == null || value <= 0) return;
+    const cur = rec[key];
+    if (!cur || value > cur.value) rec[key] = { value, set };
+  };
+  for (const s of sets) {
+    better('maxWeight', s.weight, s);
+    better('bestE1rm', e1rm(s.weight, s.reps, s.rir), s);
+    better('maxReps', s.reps, s);
+    better('bestSetVolume', s.weight != null && s.reps != null ? s.weight * s.reps : null, s);
+  }
+  return rec;
+}
+
+export type ExerciseOverview = {
+  exercise_id: number;
+  name: string;
+  bodyweight: number;
+  sessions: number;
+  last: number;
+  records: Records;
+};
+
+/** Every exercise with at least one completed set, most recently trained first. */
+export function exerciseOverviews(): ExerciseOverview[] {
+  const exercises = db.getAllSync<{ id: number; name: string; bodyweight: number }>(
+    `SELECT DISTINCT e.id, e.name, e.bodyweight FROM exercises e
+     JOIN workout_items wi ON wi.exercise_id = e.id
+     JOIN sets s ON s.item_id = wi.id AND s.done = 1`,
+  );
+  return exercises
+    .map((e) => {
+      const sets = exerciseSets(e.id);
+      return {
+        exercise_id: e.id,
+        name: e.name,
+        bodyweight: e.bodyweight,
+        sessions: new Set(sets.map((s) => s.workout_id)).size,
+        last: sets.length ? sets[sets.length - 1].started_at : 0,
+        records: computeRecords(sets),
+      };
+    })
+    .sort((a, b) => b.last - a.last);
+}
+
+export type SessionPoint = { workout_id: number; started_at: number; sets: HistorySet[]; bestE1rm: number | null; maxReps: number };
+
+/** History grouped by workout, oldest first, with the best e1RM of each session. */
+export function exerciseSessions(exerciseId: number): SessionPoint[] {
+  const byWorkout = new Map<number, SessionPoint>();
+  for (const s of exerciseSets(exerciseId)) {
+    let p = byWorkout.get(s.workout_id);
+    if (!p) {
+      p = { workout_id: s.workout_id, started_at: s.started_at, sets: [], bestE1rm: null, maxReps: 0 };
+      byWorkout.set(s.workout_id, p);
+    }
+    p.sets.push(s);
+    const est = e1rm(s.weight, s.reps, s.rir);
+    if (est != null && (p.bestE1rm == null || est > p.bestE1rm)) p.bestE1rm = est;
+    p.maxReps = Math.max(p.maxReps, s.reps ?? 0);
+  }
+  return [...byWorkout.values()];
+}
+
+// ---------------------------------------------------------------------------
+// PR detection while logging
+// ---------------------------------------------------------------------------
+
+export type PRHit = { label: string; value: string };
+
+/**
+ * Checks whether a just-completed set beats the exercise's previous records.
+ * Returns nothing for an exercise's first workout, where every set would
+ * trivially be a "record".
+ */
+export function detectPRs(setId: number): PRHit[] {
+  const row = db.getFirstSync<{ exercise_id: number; workout_id: number; bodyweight: number }>(
+    `SELECT wi.exercise_id, wi.workout_id, e.bodyweight FROM sets s
+     JOIN workout_items wi ON wi.id = s.item_id
+     JOIN exercises e ON e.id = wi.exercise_id
+     WHERE s.id = ?`,
+    setId,
+  );
+  if (!row) return [];
+  const all = exerciseSets(row.exercise_id);
+  const current = all.find((s) => s.set_id === setId);
+  if (!current) return [];
+  const others = all.filter((s) => s.set_id !== setId);
+  if (!others.some((s) => s.workout_id !== row.workout_id)) return [];
+
+  const prev = computeRecords(others);
+  const hits: PRHit[] = [];
+  const beats = (entry: RecordEntry | undefined, value: number | null) => value != null && value > 0 && (!entry || value > entry.value);
+
+  const est = e1rm(current.weight, current.reps, current.rir);
+  if (beats(prev.maxWeight, current.weight)) {
+    hits.push({ label: row.bodyweight ? 'Zavorra massima' : 'Peso massimo', value: `${round(current.weight!)} kg` });
+  }
+  if (beats(prev.bestE1rm, est)) {
+    hits.push({ label: '1RM stimato', value: `${round(est!)} kg` });
+  }
+  // Rep records only matter for body-weight work; for loaded lifts they would
+  // fire every time the weight drops.
+  if (row.bodyweight && beats(prev.maxReps, current.reps)) {
+    hits.push({ label: 'Ripetizioni massime', value: `${current.reps}` });
+  }
+  return hits;
+}
+
+function round(n: number): number {
+  return Math.round(n * 10) / 10;
+}
