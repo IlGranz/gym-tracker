@@ -201,9 +201,9 @@ function apply(ss, entries, deleted) {
 }
 
 /**
- * Adds a row for a day that has none, after the last earlier day. The row
- * above is copied (week, phase, formulas, formatting), then its measurement
- * cells are emptied and the date is set.
+ * Adds a row for a day that has none, right after the last earlier day (so the
+ * rows stay in date order). The row above is copied (week, phase, formulas,
+ * formatting), then its measurement cells are emptied and the date is set.
  */
 function insertMeasureRow(tab, date) {
   let after = null;
@@ -229,11 +229,15 @@ function fillNewRow(tab, row, date) {
   Object.keys(tab.cols).forEach(function (f) {
     tab.sheet.getRange(row, tab.cols[f] + 1).setValue('');
   });
+  // Plain text like the other rows ("8 dic"). A Date object would be built in
+  // the script's time zone and read back in the spreadsheet's one: with the
+  // sheet on another zone the row showed the day before, was not found again
+  // and got added once more on every sync.
   const p = date.split('-').map(Number);
   tab.sheet
     .getRange(row, tab.dateCol + 1)
-    .setValue(new Date(p[0], p[1] - 1, p[2]))
-    .setNumberFormat('d mmm');
+    .setNumberFormat('@')
+    .setValue(p[2] + ' ' + MONTHS[p[1] - 1]);
 }
 
 function findRow(tab, date) {
