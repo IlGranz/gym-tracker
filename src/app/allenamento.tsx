@@ -155,7 +155,7 @@ export default function WorkoutScreen() {
             // Stays in place under the finish wave, which starts from it.
             <Animated.View entering={breath(0)} style={styles.bottomFinish}>
               <View ref={bottomFinish} collapsable={false}>
-                <Button title="Termina allenamento" icon="flag" onPress={finish} />
+                <Button title="Termina allenamento" onPress={finish} />
               </View>
             </Animated.View>
           ) : null}
