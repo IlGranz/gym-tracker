@@ -258,7 +258,7 @@ export function setWorkoutNotes(workoutId: number, notes: string) {
  * Ends a workout: drops sets that were never filled in, drops exercises left
  * without sets, and stores the end time.
  */
-export function finishWorkout(workoutId: number) {
+export function finishWorkout(workoutId: number, endedAt = Date.now()) {
   db.withTransactionSync(() => {
     db.runSync(
       `DELETE FROM sets WHERE done = 0 AND item_id IN (SELECT id FROM workout_items WHERE workout_id = ?)`,
@@ -268,7 +268,7 @@ export function finishWorkout(workoutId: number) {
       `DELETE FROM workout_items WHERE workout_id = ? AND id NOT IN (SELECT item_id FROM sets)`,
       workoutId,
     );
-    db.runSync('UPDATE workouts SET ended_at = ?, synced = 0 WHERE id = ?', Date.now(), workoutId);
+    db.runSync('UPDATE workouts SET ended_at = ?, synced = 0 WHERE id = ?', endedAt, workoutId);
   });
 }
 
@@ -396,22 +396,31 @@ export function saveMeasurement(date: string, values: Record<MeasurementField, n
 }
 
 export function deleteMeasurement(id: number) {
+  const m = db.getFirstSync<{ date: string }>('SELECT date FROM measurements WHERE id = ?', id);
   db.runSync('DELETE FROM measurements WHERE id = ?', id);
-  queueDeletion('measurements', id);
+  if (m) queueDeletion('measurements', m.date);
 }
 
 // ---------------------------------------------------------------------------
 // Deletions waiting to be sent to Google Sheets
 // ---------------------------------------------------------------------------
 
-export type PendingDeletions = { workouts: number[]; measurements: number[] };
+/** Workouts by id; measurements by date, since the measurements sheet has one row per day. */
+export type PendingDeletions = { workouts: number[]; measurements: string[] };
 
 const PENDING_DELETIONS_KEY = 'pending_deletions';
 
 export function getPendingDeletions(): PendingDeletions {
   try {
     const raw = getSetting(PENDING_DELETIONS_KEY);
-    if (raw) return { workouts: [], measurements: [], ...JSON.parse(raw) };
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<Record<keyof PendingDeletions, unknown[]>>;
+      return {
+        workouts: (p.workouts ?? []).filter((v): v is number => typeof v === 'number'),
+        // Older versions stored measurement ids, which the measurements sheet does not know.
+        measurements: (p.measurements ?? []).filter((v): v is string => typeof v === 'string'),
+      };
+    }
   } catch {
     // Corrupt value: start over.
   }
@@ -422,20 +431,29 @@ export function setPendingDeletions(p: PendingDeletions) {
   setSetting(PENDING_DELETIONS_KEY, JSON.stringify(p));
 }
 
-function queueDeletion(kind: keyof PendingDeletions, id: number) {
+function queueDeletion<K extends keyof PendingDeletions>(kind: K, key: PendingDeletions[K][number]) {
   const p = getPendingDeletions();
-  if (!p[kind].includes(id)) p[kind].push(id);
+  const list = p[kind] as PendingDeletions[K][number][];
+  if (!list.includes(key)) list.push(key);
   setPendingDeletions(p);
 }
 
 /** Display order, labels and units of the measurement fields. */
 export const MEASUREMENT_FIELDS: { key: MeasurementField; label: string; unit: string }[] = [
   { key: 'weight', label: 'Peso', unit: 'kg' },
-  { key: 'bodyfat', label: '% grasso', unit: '%' },
-  { key: 'waist', label: 'Vita', unit: 'cm' },
+  { key: 'waist', label: 'Vita ombelico', unit: 'cm' },
   { key: 'hips', label: 'Fianchi', unit: 'cm' },
+  { key: 'waist_narrow', label: 'Vita stretta', unit: 'cm' },
   { key: 'chest', label: 'Petto', unit: 'cm' },
-  { key: 'arm', label: 'Braccio', unit: 'cm' },
+  { key: 'arm', label: 'Braccio DX', unit: 'cm' },
+  { key: 'arm_flex', label: 'Braccio DX flex', unit: 'cm' },
+  { key: 'arm_left', label: 'Braccio SX', unit: 'cm' },
+  { key: 'arm_left_flex', label: 'Braccio SX flex', unit: 'cm' },
   { key: 'thigh', label: 'Coscia', unit: 'cm' },
   { key: 'calf', label: 'Polpaccio', unit: 'cm' },
+  { key: 'neck', label: 'Collo', unit: 'cm' },
+  { key: 'bodyfat', label: '% grasso', unit: '%' },
 ];
+
+/** Fields that live in the measurements sheet (everything except body fat). */
+export const SHEET_MEASUREMENT_FIELDS = MEASUREMENT_FIELDS.map((f) => f.key).filter((k) => k !== 'bodyfat');

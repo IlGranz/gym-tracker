@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rest state of the workout notification, inside DecoratedCustomViewStyle. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical">
+
+  <TextView
+    android:id="@+id/wn_title"
+    style="@android:style/TextAppearance.Material.Notification.Title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1" />
+
+  <TextView
+    android:id="@+id/wn_text"
+    style="@android:style/TextAppearance.Material.Notification"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:ellipsize="end"
+    android:maxLines="2" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/wn_rest_label"
+      style="@android:style/TextAppearance.Material.Notification.Title"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="Riposo " />
+
+    <Chronometer
+      android:id="@+id/wn_chrono"
+      style="@android:style/TextAppearance.Material.Notification.Title"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:minEms="2" />
+
+    <ProgressBar
+      android:id="@+id/wn_progress"
+      style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:max="1000"
+      android:progressTint="#69c3ff" />
+  </LinearLayout>
+</LinearLayout>

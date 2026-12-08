@@ -34,6 +34,8 @@ export type RestTimer = {
 
 let state: RestTimer | null = null;
 let notificationId: string | null = null;
+/** Last "rest finished" alarm scheduled, to clear it from the shade later. */
+let lastAlarmId: string | null = null;
 const listeners = new Set<() => void>();
 
 // Scheduling is async; a promise chain keeps cancel/schedule calls in order
@@ -77,6 +79,7 @@ function reschedule() {
           delivery: 'alarmClock',
         },
       });
+      lastAlarmId = notificationId;
     }
     persist();
   });
@@ -85,8 +88,9 @@ function reschedule() {
 export function startRest(seconds: number, label: string | null) {
   state = { endAt: Date.now() + seconds * 1000, duration: seconds, label };
   emit();
-  // Clear the previous "rest finished" notification from the shade.
-  Notifications.dismissAllNotificationsAsync().catch(() => {});
+  // Clear the previous "rest finished" notification from the shade (only that
+  // one: the ongoing workout notification must stay).
+  if (lastAlarmId) Notifications.dismissNotificationAsync(lastAlarmId).catch(() => {});
   reschedule();
 }
 
@@ -110,15 +114,17 @@ export function getRest(): RestTimer | null {
   return state;
 }
 
+/** Calls `listener` on every timer change; returns the unsubscribe function. */
+export function subscribeRest(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Subscribes a component to the timer state. */
 export function useRestTimer(): RestTimer | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribeRest, () => state);
 }
 
 /** Current time, refreshed every `intervalMs` while `active` is true. */

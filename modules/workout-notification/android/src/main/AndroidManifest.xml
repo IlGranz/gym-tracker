@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <application>
+    <!-- Keeps the workout notification (and the app's JS) alive in the background. -->
+    <service
+      android:name="expo.modules.workoutnotification.WorkoutService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse"
+      android:stopWithTask="false">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Workout in progress: rest countdown and set controls" />
+    </service>
+
+    <receiver
+      android:name="expo.modules.workoutnotification.WorkoutActionReceiver"
+      android:exported="false" />
+  </application>
+</manifest>

@@ -1,18 +1,30 @@
 import { db } from './db';
 import { dateKey, fmtTime } from './format';
-import { getPendingDeletions, getSetting, MEASUREMENT_FIELDS, setPendingDeletions, setSetting } from './repo';
+import {
+  getPendingDeletions,
+  getSetting,
+  MEASUREMENT_FIELDS,
+  setPendingDeletions,
+  setSetting,
+  SHEET_MEASUREMENT_FIELDS,
+} from './repo';
 import { e1rm } from './stats';
-import type { Measurement } from './types';
+import type { Measurement, MeasurementField } from './types';
 
 /**
- * Google Sheets sync through a small Apps Script web app (see
- * google-apps-script/Code.gs). The app sends "ops"; each op replaces the rows
- * of the given ids in one sheet, so edits and deletions stay in step.
+ * Google Sheets sync through two small Apps Script web apps.
  *
- * Column 0 of every sheet is the row's id in the app.
+ * Workouts (google-apps-script/Code.gs): one way, app -> sheet. The app sends
+ * "ops"; each op replaces the rows of the given ids, so edits and deletions
+ * stay in step. Column 0 of the sheet is the row's id in the app.
+ *
+ * Measurements (google-apps-script/Misure.gs): both ways, with the user's own
+ * weight and measurements spreadsheet. The app sends the days changed on the
+ * phone, then replaces its copy with every value in the sheet.
  */
 
 export const SETTING_URL = 'sheets_url';
+export const SETTING_MEASURE_URL = 'sheets_measure_url';
 export const SETTING_SECRET = 'sheets_secret';
 export const SETTING_LAST_SYNC = 'sheets_last_sync';
 
@@ -131,21 +143,18 @@ function workoutOp(ids: number[], rows: Cell[][], replace = false): SheetOp {
   return { sheet: 'Allenamenti', header: WORKOUT_HEADER, ids, rows, replace, sort: [1, 2, 0, 6, 8], textCols: [4, 13] };
 }
 
-function measurementOp(ids: number[], rows: Cell[][], replace = false): SheetOp {
-  return { sheet: 'Misure', header: MEASUREMENT_HEADER, ids, rows, replace, sort: [1, 0], textCols: [MEASUREMENT_HEADER.length - 1] };
-}
-
 // ---------------------------------------------------------------------------
 // Transport
 // ---------------------------------------------------------------------------
 
+/** True when at least one of the two scripts is set up. */
 export function isConfigured(): boolean {
-  return !!getSetting(SETTING_URL);
+  return !!getSetting(SETTING_URL) || !!getSetting(SETTING_MEASURE_URL);
 }
 
-async function post(body: object): Promise<{ ok: boolean; error?: string; name?: string }> {
-  const url = getSetting(SETTING_URL);
-  if (!url) throw new Error('Collegamento a Google Fogli non configurato.');
+type Reply = { ok: boolean; error?: string; name?: string };
+
+async function post<T extends Reply>(url: string, body: object): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -157,7 +166,7 @@ async function post(body: object): Promise<{ ok: boolean; error?: string; name?:
       signal: controller.signal,
     });
     const text = await res.text();
-    let json: { ok: boolean; error?: string; name?: string };
+    let json: T;
     try {
       json = JSON.parse(text);
     } catch {
@@ -173,10 +182,15 @@ async function post(body: object): Promise<{ ok: boolean; error?: string; name?:
   }
 }
 
-/** Checks the connection; returns the spreadsheet name. */
+/** Checks both connections; returns the spreadsheet names. */
 export async function testConnection(): Promise<string> {
-  const res = await post({ action: 'ping' });
-  return res.name ?? 'Foglio';
+  const workoutsUrl = getSetting(SETTING_URL);
+  const measureUrl = getSetting(SETTING_MEASURE_URL);
+  if (!workoutsUrl && !measureUrl) throw new Error('Collegamento a Google Fogli non configurato.');
+  const names: string[] = [];
+  if (workoutsUrl) names.push(`allenamenti: «${(await post(workoutsUrl, { action: 'ping' })).name ?? 'Foglio'}»`);
+  if (measureUrl) names.push(`misure: «${(await post(measureUrl, { action: 'ping' })).name ?? 'Foglio'}»`);
+  return names.join(', ');
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +208,10 @@ export function pendingCounts(): PendingCounts {
 
 let running: Promise<void> | null = null;
 
-/** Sends every unsynced workout, measurement and deletion. Safe to call often. */
+/**
+ * Sends every unsynced workout and deletion, sends changed measurements and
+ * pulls the measurements sheet. Safe to call often.
+ */
 export function syncPending(): Promise<void> {
   if (!running) {
     running = doSync(false).finally(() => {
@@ -204,48 +221,109 @@ export function syncPending(): Promise<void> {
   return running;
 }
 
-/** Rewrites both sheets from scratch with everything in the app. */
+/** Rewrites the workouts sheet from scratch and sends every measurement. */
 export function resendAll(): Promise<void> {
   return doSync(true);
 }
 
 async function doSync(full: boolean) {
-  if (!isConfigured()) return;
-  const deletions = getPendingDeletions();
+  const workoutsUrl = getSetting(SETTING_URL);
+  const measureUrl = getSetting(SETTING_MEASURE_URL);
+  if (!workoutsUrl && !measureUrl) return;
+  // Both run even if one fails; the first error is reported.
+  const results = await Promise.allSettled([
+    workoutsUrl ? syncWorkouts(workoutsUrl, full) : Promise.resolve(),
+    measureUrl ? syncMeasurements(measureUrl, full) : Promise.resolve(),
+  ]);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failed) throw failed.reason;
+  setSetting(SETTING_LAST_SYNC, String(Date.now()));
+}
+
+async function syncWorkouts(url: string, full: boolean) {
+  const deletions = getPendingDeletions().workouts;
   const workoutIds = full
     ? []
     : db.getAllSync<{ id: number }>('SELECT id FROM workouts WHERE ended_at IS NOT NULL AND synced = 0').map((r) => r.id);
-  const measurementIds = full ? [] : db.getAllSync<{ id: number }>('SELECT id FROM measurements WHERE synced = 0').map((r) => r.id);
 
-  const ops: SheetOp[] = [];
-  if (full) {
-    ops.push(workoutOp([], workoutRows(null), true), measurementOp([], measurementRows(null), true));
-  } else {
-    if (workoutIds.length || deletions.workouts.length) {
-      ops.push(workoutOp([...workoutIds, ...deletions.workouts], workoutRows(workoutIds)));
-    }
-    if (measurementIds.length || deletions.measurements.length) {
-      ops.push(measurementOp([...measurementIds, ...deletions.measurements], measurementRows(measurementIds)));
-    }
-  }
-  if (ops.length === 0) return;
+  let op: SheetOp | null = null;
+  if (full) op = workoutOp([], workoutRows(null), true);
+  else if (workoutIds.length || deletions.length) op = workoutOp([...workoutIds, ...deletions], workoutRows(workoutIds));
+  if (!op) return;
 
-  await post({ action: 'apply', ops });
+  await post(url, { action: 'apply', ops: [op] });
 
   // Mark only what was sent: rows edited meanwhile stay unsynced.
-  if (full) {
-    db.runSync('UPDATE workouts SET synced = 1 WHERE ended_at IS NOT NULL');
-    db.runSync('UPDATE measurements SET synced = 1');
-  } else {
-    workoutIds.forEach((id) => db.runSync('UPDATE workouts SET synced = 1 WHERE id = ?', id));
-    measurementIds.forEach((id) => db.runSync('UPDATE measurements SET synced = 1 WHERE id = ?', id));
-  }
+  if (full) db.runSync('UPDATE workouts SET synced = 1 WHERE ended_at IS NOT NULL');
+  else workoutIds.forEach((id) => db.runSync('UPDATE workouts SET synced = 1 WHERE id = ?', id));
   const left = getPendingDeletions();
-  setPendingDeletions({
-    workouts: left.workouts.filter((id) => !deletions.workouts.includes(id)),
-    measurements: left.measurements.filter((id) => !deletions.measurements.includes(id)),
+  setPendingDeletions({ ...left, workouts: left.workouts.filter((id) => !deletions.includes(id)) });
+}
+
+type SheetEntry = { date: string; values: Partial<Record<MeasurementField, number | null>> };
+type MeasureReply = Reply & { entries: SheetEntry[]; skipped?: string[] };
+
+async function syncMeasurements(url: string, full: boolean) {
+  const deleted = getPendingDeletions().measurements;
+  const changed = db.getAllSync<Measurement>(`SELECT * FROM measurements ${full ? '' : 'WHERE synced = 0'}`);
+  const entries: SheetEntry[] = changed.map((m) => ({
+    date: m.date,
+    values: Object.fromEntries(SHEET_MEASUREMENT_FIELDS.map((k) => [k, m[k]])),
+  }));
+
+  const res = await post<MeasureReply>(url, { action: 'sync', entries, deleted });
+
+  db.withTransactionSync(() => {
+    // Sent rows are now in the sheet, unless they were edited meanwhile.
+    for (const m of changed) {
+      db.runSync(
+        `UPDATE measurements SET synced = 1 WHERE id = ? AND ${SHEET_MEASUREMENT_FIELDS.map((k) => `${k} IS ?`).join(' AND ')}`,
+        m.id,
+        ...SHEET_MEASUREMENT_FIELDS.map((k) => m[k]),
+      );
+    }
+    applySheetMeasurements(res.entries ?? []);
   });
-  setSetting(SETTING_LAST_SYNC, String(Date.now()));
+  const left = getPendingDeletions();
+  setPendingDeletions({ ...left, measurements: left.measurements.filter((d) => !deleted.includes(d)) });
+}
+
+/**
+ * Makes the app's measurements match the sheet. Rows still waiting to be sent
+ * (synced = 0) and days deleted on the phone are left alone; body fat and
+ * notes exist only in the app and are kept.
+ */
+function applySheetMeasurements(entries: SheetEntry[]) {
+  const pendingDeleted = new Set(getPendingDeletions().measurements);
+  const local = new Map(db.getAllSync<Measurement>('SELECT * FROM measurements').map((m) => [m.date, m]));
+  const fields = SHEET_MEASUREMENT_FIELDS;
+  const seen = new Set<string>();
+
+  for (const e of entries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || pendingDeleted.has(e.date)) continue;
+    seen.add(e.date);
+    const values = fields.map((k) => (typeof e.values[k] === 'number' ? (e.values[k] as number) : null));
+    const m = local.get(e.date);
+    if (!m) {
+      db.runSync(
+        `INSERT INTO measurements (date, ${fields.join(', ')}, synced) VALUES (?, ${fields.map(() => '?').join(', ')}, 1)`,
+        e.date,
+        ...values,
+      );
+    } else if (m.synced === 1) {
+      db.runSync(`UPDATE measurements SET ${fields.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...values, m.id);
+    }
+  }
+
+  // Days emptied in the sheet.
+  for (const m of local.values()) {
+    if (m.synced !== 1 || seen.has(m.date)) continue;
+    if (m.bodyfat != null || m.notes) {
+      db.runSync(`UPDATE measurements SET ${fields.map((k) => `${k} = NULL`).join(', ')} WHERE id = ?`, m.id);
+    } else {
+      db.runSync('DELETE FROM measurements WHERE id = ?', m.id);
+    }
+  }
 }
 
 /** Fire-and-forget sync; failures are kept as pending and retried later. */

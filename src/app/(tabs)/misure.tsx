@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showAlert } from '../../lib/alert';
@@ -28,9 +28,42 @@ function keyToTs(key: string): number {
 export default function MeasurementsScreen() {
   const [date, setDate] = useState(() => dateKey(Date.now()));
   const [draft, setDraft] = useState(() => draftFor(dateKey(Date.now())));
+  // True once the user types in the form: a sync must not overwrite it.
+  const [dirty, setDirty] = useState(false);
   const [list, setList] = useState(listMeasurements);
   const [chartField, setChartField] = useState<MeasurementField>('weight');
-  useFocusEffect(useCallback(() => setList(listMeasurements()), []));
+  // Read by the sync callback, which outlives a render.
+  const dateRef = useRef(date);
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dateRef.current = date;
+    dirtyRef.current = dirty;
+  }, [date, dirty]);
+
+  /** Re-reads the list, and the form unless the user is editing it. */
+  const reload = useCallback(() => {
+    setList(listMeasurements());
+    if (!dirtyRef.current) setDraft(draftFor(dateRef.current));
+  }, []);
+
+  // Values typed in the measurements sheet show up when the tab opens.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+      syncInBackground().then(reload);
+    }, [reload]),
+  );
+
+  const editDraft = (update: (d: { values: Draft; notes: string }) => { values: Draft; notes: string }) => {
+    setDirty(true);
+    setDraft(update);
+  };
+
+  const openDay = (key: string) => {
+    setDate(key);
+    setDraft(draftFor(key));
+    setDirty(false);
+  };
 
   const last = list[0];
   // Fixed at mount; reopening the app picks up a new day.
@@ -39,8 +72,7 @@ export default function MeasurementsScreen() {
   const changeDay = (delta: number) => {
     const next = dateKey(keyToTs(date) + delta * 86400000);
     if (next > today) return;
-    setDate(next);
-    setDraft(draftFor(next));
+    openDay(next);
   };
 
   const save = async () => {
@@ -53,8 +85,9 @@ export default function MeasurementsScreen() {
       throw new Error('Inserisci almeno una misura.');
     }
     saveMeasurement(date, values, draft.notes.trim() || null);
+    setDirty(false);
     setList(listMeasurements());
-    syncInBackground();
+    syncInBackground().then(reload);
   };
 
   const confirmDelete = (m: Measurement) =>
@@ -66,7 +99,8 @@ export default function MeasurementsScreen() {
         onPress: () => {
           deleteMeasurement(m.id);
           setList(listMeasurements());
-          if (m.date === date) setDraft(draftFor(date));
+          if (m.date === date) openDay(date);
+          syncInBackground().then(reload);
         },
       },
     ]);
@@ -104,7 +138,7 @@ export default function MeasurementsScreen() {
                 style={styles.field}
                 label={`${f.label} (${f.unit})`}
                 value={draft.values[f.key]}
-                onChangeText={(t) => setDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
+                onChangeText={(t) => editDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
                 hint={last?.[f.key] != null ? fmtNum(last[f.key]) : undefined}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
@@ -115,7 +149,7 @@ export default function MeasurementsScreen() {
             style={styles.notes}
             label="Note (facoltative)"
             value={draft.notes}
-            onChangeText={(t) => setDraft((d) => ({ ...d, notes: t }))}
+            onChangeText={(t) => editDraft((d) => ({ ...d, notes: t }))}
             multiline
           />
           <View style={{ marginTop: S[4] }}>
@@ -143,10 +177,7 @@ export default function MeasurementsScreen() {
         ) : (
           <View style={{ gap: S[4] }}>
             {list.map((m) => (
-              <Pressable key={m.id} onLongPress={() => confirmDelete(m)} onPress={() => {
-                setDate(m.date);
-                setDraft(draftFor(m.date));
-              }}>
+              <Pressable key={m.id} onLongPress={() => confirmDelete(m)} onPress={() => openDay(m.date)}>
                 <Card>
                   <Text style={styles.histDate}>{fmtShortDate(keyToTs(m.date))}</Text>
                   <Text style={styles.histValues}>

@@ -205,6 +205,14 @@ const MIGRATIONS: (() => void)[] = [
     db.execSync(SCHEMA_V1);
     seed();
   },
+  // Measurement columns of the user's measurements sheet.
+  () => {
+    for (const col of ['waist_narrow', 'arm_flex', 'arm_left', 'arm_left_flex', 'neck']) {
+      db.execSync(`ALTER TABLE measurements ADD COLUMN ${col} REAL`);
+    }
+    // Measurements now sync with a different spreadsheet: send them all again.
+    db.execSync('UPDATE measurements SET synced = 0');
+  },
 ];
 
 export function initDb() {

@@ -7,6 +7,7 @@ import { initDb } from '../lib/db';
 import { syncInBackground } from '../lib/sheets';
 import { APP_THEME, C } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
+import { startWorkoutNotification } from '../lib/workoutLive';
 import { QuieteProvider, qFont, quieteFonts } from '../ui/quiete/quiete_native';
 
 // The database must exist before any screen renders, so this runs at import.
@@ -28,7 +29,10 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts(quieteFonts);
 
   useEffect(() => {
-    setupNotifications().catch((e) => console.warn('Notification setup failed', e));
+    setupNotifications()
+      .catch((e) => console.warn('Notification setup failed', e))
+      // After the rest timer is restored, so the notification shows it.
+      .finally(startWorkoutNotification);
     // Send anything that could not be sent earlier (e.g. no signal in the gym).
     syncInBackground();
   }, []);

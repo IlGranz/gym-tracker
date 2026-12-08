@@ -60,11 +60,12 @@ export function fmtDuration(ms: number): string {
   return `${Math.floor(min / 60)} h ${pad(min % 60)} min`;
 }
 
-/** Rest time label: "90 s", "2 min", "2:30 min". */
+/** Rest time label: "45 s", "2 min", "1 min 45 s". */
 export function fmtRest(sec: number): string {
-  if (sec % 60 === 0) return `${sec / 60} min`;
-  if (sec < 120) return `${sec} s`;
-  return `${Math.floor(sec / 60)}:${pad(sec % 60)} min`;
+  if (sec < 60) return `${sec} s`;
+  const min = Math.floor(sec / 60);
+  const rest = sec % 60;
+  return rest === 0 ? `${min} min` : `${min} min ${rest} s`;
 }
 
 /** Training volume: "850 kg", "4.2 t". */

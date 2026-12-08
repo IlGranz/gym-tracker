@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed rest state: exercise and countdown only, so nothing gets cut. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="vertical">
+
+  <TextView
+    android:id="@+id/wn_title"
+    style="@android:style/TextAppearance.Material.Notification.Title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      style="@android:style/TextAppearance.Material.Notification"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="Riposo " />
+
+    <Chronometer
+      android:id="@+id/wn_chrono"
+      style="@android:style/TextAppearance.Material.Notification"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textStyle="bold" />
+
+    <ProgressBar
+      android:id="@+id/wn_progress"
+      style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:max="1000"
+      android:progressTint="#69c3ff" />
+  </LinearLayout>
+</LinearLayout>

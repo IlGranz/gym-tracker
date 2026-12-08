@@ -16,6 +16,7 @@ import { syncInBackground } from '../lib/sheets';
 import { detectPRs, type PRHit } from '../lib/stats';
 import { C, clay, R, S } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
+import { refreshWorkoutNotification } from '../lib/workoutLive';
 import {
   QButton,
   QDeleteButton,
@@ -31,6 +32,11 @@ import {
 
 const KEEP_AWAKE_TAG = 'workout';
 
+/** Current time, read in event handlers (kept out of the component for the purity lint). */
+function timestamp(): number {
+  return Date.now();
+}
+
 /** How long the "new record" banner stays on screen. */
 const PR_BANNER_MS = 4500;
 
@@ -41,7 +47,7 @@ export default function WorkoutScreen() {
   const [summary, setSummary] = useState<ReactNode[]>([]);
   const wave = useRef<QFinishWaveHandle>(null);
   const bottomFinish = useRef<QViewRef>(null);
-  const [stats, setStats] = useState<WorkoutStats>({ done: 0, total: 0 });
+  const [stats, setStats] = useState<WorkoutStats>({ done: 0, total: 0, volume: 0 });
   // Once every set is done, "Fine" leaves the header for a big button at the bottom.
   const allDone = stats.total > 0 && stats.done === stats.total;
   const now = useNow(1000, workout != null && !finished);
@@ -49,6 +55,11 @@ export default function WorkoutScreen() {
   const { width } = useWindowDimensions();
   const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
   const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The ongoing notification follows the workout from its first screen.
+  useEffect(() => {
+    refreshWorkoutNotification();
+  }, []);
 
   // Optional: keep the screen on while this screen is open.
   useEffect(() => {
@@ -68,46 +79,52 @@ export default function WorkoutScreen() {
   /** Shows the summary in place of the workout screen. */
   const openSummary = () => router.replace(`/workout/${workout.id}`);
 
-  const finishNow = () => {
-    const endedAt = Date.now();
-    finishWorkout(workout.id);
+  /** Saves the workout as it was when "Fine" was pressed; unfinished sets are dropped. */
+  const save = (endedAt: number) => {
+    finishWorkout(workout.id, endedAt);
     stopRest();
+    refreshWorkoutNotification();
     syncInBackground();
-    setFinished(true);
-    // The finish wave rolls out of the button that ended the workout.
-    const done = workoutSets(workout.id).filter((s) => s.done);
-    const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
-    setSummary([
-      <QFinishEyebrow key="name">{workout.name}</QFinishEyebrow>,
-      <QFinishBig key="time">{fmtDuration(endedAt - workout.started_at)}</QFinishBig>,
-      <QFinishRow key="sets" label="Serie" value={String(done.length)} />,
-      <QFinishRow key="volume" label="Volume" value={fmtVolume(volume)} />,
-      <View key="done" style={{ marginTop: S[5] }}>
-        <QButton label="Fatto" onPress={openSummary} />
-      </View>,
-    ]);
-    if (allDone) wave.current?.play(bottomFinish);
-    else wave.current?.play({ x: width - S[7], y: 0 });
+    openSummary();
   };
 
+  /** Back from the summary to the workout, with nothing saved yet. */
+  const resume = () => {
+    wave.current?.reset();
+    setFinished(false);
+  };
+
+  /** "Fine": the finish wave rolls out of the pressed button at once; saving waits for "Salva". */
   const finish = () => {
-    const done = workoutSets(workout.id).filter((s) => s.done).length;
-    if (done === 0) {
+    const done = workoutSets(workout.id).filter((s) => s.done);
+    if (done.length === 0) {
       showAlert('Nessuna serie completata', 'Vuoi scartare questo allenamento?', [
         { text: 'Annulla', style: 'cancel' },
         { text: 'Scarta', style: 'destructive', onPress: discardNow },
       ]);
       return;
     }
-    showAlert('Terminare l’allenamento?', allDone ? undefined : 'Le serie non completate verranno eliminate.', [
-      { text: 'Annulla', style: 'cancel' },
-      { text: 'Termina', onPress: finishNow },
+    const endedAt = timestamp();
+    const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+    setFinished(true);
+    setSummary([
+      <QFinishEyebrow key="name">{workout.name}</QFinishEyebrow>,
+      <QFinishBig key="time">{fmtDuration(endedAt - workout.started_at)}</QFinishBig>,
+      <QFinishRow key="sets" label="Serie" value={String(done.length)} />,
+      <QFinishRow key="volume" label="Volume" value={fmtVolume(volume)} />,
+      <View key="actions" style={styles.summaryActions}>
+        <QButton label="Continua allenamento" variant="soft" style={{ flex: 1 }} onPress={resume} />
+        <QButton label="Salva" style={{ minWidth: 110 }} onPress={() => save(endedAt)} />
+      </View>,
     ]);
+    if (allDone) wave.current?.play(bottomFinish);
+    else wave.current?.play({ x: width - S[7], y: 0 });
   };
 
   const discardNow = () => {
     deleteWorkout(workout.id);
     stopRest();
+    refreshWorkoutNotification();
     leave();
   };
 
@@ -139,7 +156,7 @@ export default function WorkoutScreen() {
               <View style={styles.stats}>
                 <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
                 <Stat label="Serie" value={`${stats.done}/${stats.total}`} />
-                {workout.block ? <Stat label="Blocco" value={workout.block} /> : null}
+                <Stat label="Volume" value={fmtVolume(stats.volume)} />
               </View>
             )}
             footer={
@@ -205,6 +222,7 @@ const styles = StyleSheet.create({
   statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   discard: { alignItems: 'center', marginTop: S[4] },
+  summaryActions: { flexDirection: 'row', gap: S[3], marginTop: S[5] },
   bottomFinish: { paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: S[3] },
   prBanner: {
     position: 'absolute',

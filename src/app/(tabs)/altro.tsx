@@ -1,14 +1,14 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showAlert } from '../../lib/alert';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
-import { dateKey, fmtShortDate, fmtTime } from '../../lib/format';
+import { dateKey, fmtRest, fmtShortDate, fmtTime } from '../../lib/format';
 import { importWorkouts, parseImportFile, previewImport } from '../../lib/importData';
-import { getSetting, setSetting, SETTING_KEEP_AWAKE } from '../../lib/repo';
+import { ensureExercise, getSetting, listExercises, setSetting, SETTING_KEEP_AWAKE } from '../../lib/repo';
 import {
   isConfigured,
   MEASUREMENT_HEADER,
@@ -16,6 +16,7 @@ import {
   pendingCounts,
   resendAll,
   SETTING_LAST_SYNC,
+  SETTING_MEASURE_URL,
   SETTING_SECRET,
   SETTING_URL,
   syncInBackground,
@@ -30,6 +31,7 @@ import { QBreathe, QField, QLoadingButton, QSwitch, qText, QToast } from '../../
 
 export default function SettingsScreen() {
   const [url, setUrl] = useState(() => getSetting(SETTING_URL) ?? '');
+  const [measureUrl, setMeasureUrl] = useState(() => getSetting(SETTING_MEASURE_URL) ?? '');
   const [secret, setSecret] = useState(() => getSetting(SETTING_SECRET) ?? '');
   const [block, setBlock] = useState(() => getSetting('block') ?? '');
   const [keepAwake, setKeepAwake] = useState(() => getSetting(SETTING_KEEP_AWAKE) === '1');
@@ -37,6 +39,30 @@ export default function SettingsScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [status, setStatus] = useState(() => readStatus());
   useFocusEffect(useCallback(() => setStatus(readStatus()), []));
+
+  const [exercises, setExercises] = useState(() => listExercises());
+  const [newName, setNewName] = useState('');
+  const [newBodyweight, setNewBodyweight] = useState(false);
+  const [newRest, setNewRest] = useState(120);
+  useFocusEffect(useCallback(() => setExercises(listExercises()), []));
+
+  const addExercise = () => {
+    const name = newName.trim();
+    if (!name) {
+      showAlert('Nome mancante', 'Scrivi il nome dell’esercizio.');
+      return;
+    }
+    if (exercises.some((e) => e.name.trim().toLowerCase() === name.toLowerCase())) {
+      showAlert('Esercizio già presente', `«${name}» esiste già.`);
+      return;
+    }
+    ensureExercise(name, newBodyweight, newRest);
+    setExercises(listExercises());
+    setNewName('');
+    setNewBodyweight(false);
+    setNewRest(120);
+    setToast(`Esercizio «${name}» aggiunto.`);
+  };
 
   const run = async (label: string, task: () => Promise<string | void>) => {
     setBusy(label);
@@ -53,6 +79,7 @@ export default function SettingsScreen() {
 
   const saveConnection = () => {
     setSetting(SETTING_URL, url.trim() || null);
+    setSetting(SETTING_MEASURE_URL, measureUrl.trim() || null);
     setSetting(SETTING_SECRET, secret.trim() || null);
   };
 
@@ -104,11 +131,22 @@ export default function SettingsScreen() {
         <SectionTitle>Google Fogli</SectionTitle>
         <Card style={{ gap: S[3] }}>
           <QField
-            label="Indirizzo dello script"
-            help="URL che finisce con /exec"
+            label="Script allenamenti"
+            help="URL che finisce con /exec (script Code.gs)"
             hint="https://script.google.com/macros/s/…/exec"
             value={url}
             onChangeText={setUrl}
+            onEndEditing={saveConnection}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+          />
+          <QField
+            label="Script misure"
+            help="Script Misure.gs nel foglio di peso e misure: legge e scrive in tutti e due i sensi"
+            hint="https://script.google.com/macros/s/…/exec"
+            value={measureUrl}
+            onChangeText={setMeasureUrl}
             onEndEditing={saveConnection}
             autoCapitalize="none"
             autoCorrect={false}
@@ -139,18 +177,18 @@ export default function SettingsScreen() {
               disabled={!!busy}
               onPress={() => {
                 saveConnection();
-                run('test', async () => `Collegato a «${await testConnection()}».`);
+                run('test', async () => `Collegato: ${await testConnection()}.`);
               }}
             />
             <View style={{ flex: 1 }}>
               <QLoadingButton
                 label="Sincronizza ora"
-                doneText="Dati inviati a Google Fogli."
+                doneText="Google Fogli sincronizzato."
                 onPress={async () => {
                   saveConnection();
                   setBusy('sync');
                   try {
-                    if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo dello script.');
+                    if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
                     await syncPending();
                   } finally {
                     setBusy(null);
@@ -169,7 +207,7 @@ export default function SettingsScreen() {
             onPress={() =>
               showAlert(
                 'Reinviare tutto?',
-                'I fogli «Allenamenti» e «Misure» verranno riscritti da zero con i dati dell’app.',
+                'Il foglio «Allenamenti» verrà riscritto da zero con i dati dell’app, e tutte le misure dell’app verranno scritte nel foglio delle misure.',
                 [
                   { text: 'Annulla', style: 'cancel' },
                   {
@@ -177,7 +215,7 @@ export default function SettingsScreen() {
                     onPress: () => {
                       saveConnection();
                       run('resend', async () => {
-                        if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo dello script.');
+                        if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
                         await resendAll();
                         return 'Fogli riscritti con tutti i dati.';
                       });
@@ -188,9 +226,10 @@ export default function SettingsScreen() {
             }
           />
           <Muted>
-            Come collegarlo: nel tuo foglio Google apri Estensioni → Apps Script, incolla lo script del progetto
-            (cartella google-apps-script), poi Esegui il deployment → Nuovo deployment → App web, con accesso «Chiunque».
-            Copia qui l’URL che ti viene dato. Gli allenamenti vengono inviati da soli quando premi «Fine».
+            Come collegarlo: in ciascun foglio Google apri Estensioni → Apps Script, incolla lo script giusto del progetto
+            (cartella google-apps-script: Code.gs per gli allenamenti, Misure.gs per peso e misure), poi Esegui il
+            deployment → Nuovo deployment → App web, con accesso «Chiunque». Copia qui l’URL che ti viene dato. Gli
+            allenamenti vengono inviati da soli quando premi «Fine»; peso e misure si aggiornano anche dal foglio.
           </Muted>
         </Card>
 
@@ -220,6 +259,37 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
+        <SectionTitle>Esercizi</SectionTitle>
+        <Card style={{ gap: S[4] }}>
+          <QField label="Nuovo esercizio" hint="es. Panca inclinata" value={newName} onChangeText={setNewName} />
+          <View style={styles.switchRow}>
+            <Text style={[styles.switchTitle, { flex: 1 }]}>Corpo libero</Text>
+            <QSwitch label="Corpo libero" value={newBodyweight} onValueChange={setNewBodyweight} />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={[styles.switchTitle, { flex: 1 }]}>Recupero</Text>
+            <Button title="−" small variant="secondary" disabled={newRest <= 15} onPress={() => setNewRest(Math.max(15, newRest - 15))} />
+            <Text style={styles.restValue}>{fmtRest(newRest)}</Text>
+            <Button title="+" small variant="secondary" onPress={() => setNewRest(newRest + 15)} />
+          </View>
+          <Button title="Aggiungi esercizio" small block onPress={addExercise} />
+          {exercises.length > 0 ? (
+            <View>
+              {exercises.map((e) => (
+                <Pressable
+                  key={e.id}
+                  style={styles.exerciseRow}
+                  onPress={() => router.push(`/esercizio/${e.id}`)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.exerciseName}>{e.name}</Text>
+                  <Muted>{e.bodyweight ? 'Corpo libero' : 'Con carico'}</Muted>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </Card>
+
         <SectionTitle>Dati</SectionTitle>
         <View style={styles.row}>
           <Button title="CSV allenamenti" small block variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('workouts')} />
@@ -238,7 +308,7 @@ function readStatus(): string {
   if (!isConfigured()) return 'Non collegato.';
   const p = pendingCounts();
   const last = Number(getSetting(SETTING_LAST_SYNC) ?? 0);
-  const lastText = last ? `Ultimo invio: ${fmtShortDate(last)} alle ${fmtTime(last)}.` : 'Nessun invio ancora.';
+  const lastText = last ? `Ultima sincronizzazione: ${fmtShortDate(last)} alle ${fmtTime(last)}.` : 'Nessuna sincronizzazione ancora.';
   const pending = p.workouts + p.measurements + p.deletions;
   return pending > 0 ? `${lastText} Da inviare: ${pending}.` : `${lastText} Tutto inviato.`;
 }
@@ -249,5 +319,8 @@ const styles = StyleSheet.create({
   busy: { alignItems: 'center', borderRadius: R.lg },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
   switchTitle: { ...qText.headline, color: C.ink },
+  restValue: { ...qText.headline, color: C.ink, minWidth: 88, textAlign: 'center' },
+  exerciseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S[3], minHeight: 44 },
+  exerciseName: { ...qText.body, color: C.ink, flex: 1 },
   toast: { position: 'absolute', left: S[4], right: S[4], bottom: S[4] },
 });

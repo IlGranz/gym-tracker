@@ -70,6 +70,10 @@ export function Calendar({
             return (
               <Pressable key={i} style={styles.cell} onPress={() => onSelect(isSelected ? null : key)}>
                 <View
+                  // Android drops the rounded corners when a clay shadow is added to a
+                  // view that already exists (e.g. after changing month), which turns
+                  // the circle into a square: give each look its own view.
+                  key={`${key}:${colors.length > 0}:${key === today}:${isSelected}`}
                   style={[
                     styles.day,
                     colors.length > 0 && styles.dayTrained,
@@ -117,6 +121,6 @@ const styles = StyleSheet.create({
   dayTextTrained: { ...qFont('800'), color: C.ink },
   dayTextToday: { color: C.accentInk },
   dayTextSelected: { color: C.accentInk },
-  dots: { flexDirection: 'row', gap: 3, marginTop: 3, height: 5 },
-  dot: { width: 5, height: 5, borderRadius: 2.5 },
+  dots: { flexDirection: 'row', gap: 3, marginTop: 3, height: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
 });

@@ -188,7 +188,7 @@ function ItemCard({
               disabled={item.rest_sec <= MIN_REST}
               onPress={() => onChange({ rest_sec: Math.max(MIN_REST, item.rest_sec - REST_STEP) })}
             />
-            <Text style={[styles.stepValue, { minWidth: 54 }]}>{fmtRest(item.rest_sec)}</Text>
+            <Text style={[styles.stepValue, { minWidth: 88 }]}>{fmtRest(item.rest_sec)}</Text>
             <SmallBtn icon="add" label="Più recupero" onPress={() => onChange({ rest_sec: item.rest_sec + REST_STEP })} />
           </View>
         </View>

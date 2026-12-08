@@ -18,6 +18,7 @@ import {
   workoutSets,
 } from '../lib/repo';
 import { C, clay, R, S } from '../lib/theme';
+import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
 import { QButton, QCard, QDeleteButton, QPressable, QSheet, qFont, qText } from '../ui/quiete/quiete_native';
@@ -30,7 +31,7 @@ export type SetCompletedInfo = {
   nextLabel: string | null;
 };
 
-export type WorkoutStats = { done: number; total: number };
+export type WorkoutStats = { done: number; total: number; volume: number };
 
 /**
  * Editable list of exercises and sets of one workout. Every change is written
@@ -56,6 +57,12 @@ export function WorkoutEditor({
   const reload = () => setData(load());
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // Sets completed from the notification while the app was in the background.
+  useEffect(
+    () => onWorkoutDataChanged(() => setData({ items: workoutItems(workoutId), sets: workoutSets(workoutId) })),
+    [workoutId],
+  );
+
   const previous = useMemo(() => {
     const map = new Map<number, SetRow[]>();
     for (const it of items) {
@@ -64,10 +71,15 @@ export function WorkoutEditor({
     return map;
   }, [items, workoutId]);
 
-  const stats = { done: sets.filter((s) => s.done).length, total: sets.length };
+  const stats = {
+    done: sets.filter((s) => s.done).length,
+    total: sets.length,
+    // Total volume lifted so far: weight x reps of the completed sets.
+    volume: sets.reduce((sum, s) => (s.done ? sum + (s.weight ?? 0) * (s.reps ?? 0) : sum), 0),
+  };
   useEffect(() => {
-    onStats?.({ done: stats.done, total: stats.total });
-  }, [stats.done, stats.total]); // eslint-disable-line react-hooks/exhaustive-deps
+    onStats?.({ done: stats.done, total: stats.total, volume: stats.volume });
+  }, [stats.done, stats.total, stats.volume]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCompleted = (set: SetRow, item: WorkoutItem) => {
     reload();
@@ -210,7 +222,9 @@ function ExerciseCard({
 
       {sets.map((s) => (
         <SetRowView
-          key={s.id}
+          // Remount when the set is completed elsewhere (notification), so the
+          // fields show the saved values.
+          key={`${s.id}:${s.done_at ?? 0}`}
           set={s}
           prev={previous[s.idx]}
           bodyweight={item.bodyweight === 1}

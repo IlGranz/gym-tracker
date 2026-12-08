@@ -70,12 +70,21 @@ export type Measurement = {
   /** Local date as YYYY-MM-DD. */
   date: string;
   weight: number | null;
+  /** Waist at the navel. */
   waist: number | null;
   hips: number | null;
+  /** Narrowest point of the waist. */
+  waist_narrow: number | null;
   chest: number | null;
+  /** Right arm, relaxed and flexed. */
   arm: number | null;
+  arm_flex: number | null;
+  arm_left: number | null;
+  arm_left_flex: number | null;
   thigh: number | null;
   calf: number | null;
+  neck: number | null;
+  /** Kept in the app only: the measurements sheet has no column for it. */
   bodyfat: number | null;
   notes: string | null;
   synced: number;
