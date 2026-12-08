@@ -20,6 +20,29 @@ in the app, its rows are replaced or removed, so the sheet always mirrors the
 app. Do not add your own columns to this sheet; build charts or summaries in
 other sheets (for example with `QUERY` or pivot tables).
 
+### F1 Cut: the weekly layout
+
+The same workouts are also written into the sheet **F1 Cut**, in the layout
+used by hand: one block per week ("SETTIMANA n"), the four sessions side by
+side, the exercise name on its first set row and `weight * reps` and RIR on
+one row per set (only the reps for exercises without weight, like pull-ups).
+
+- **Week**: counted from `F1.week1Monday` (Monday of week 1). Only weeks from
+  `F1.firstWeek` on are written; earlier weeks, written by hand, are never
+  touched. Workouts whose block does not start with `F1` are skipped.
+- **Session**: the workout's routine name is matched with the session heading
+  ("Torso A" -> "TORSO A (pesante)"). A routine without a heading is skipped.
+- **Exercise**: matched by name, ignoring case, extra spaces, rep ranges and
+  the text in brackets. Older spellings can be mapped in `F1_ALIASES`.
+- A session shows the latest workout of that routine in that week. Each sync
+  rewrites its `weight * reps` and RIR cells; names, rest notes and formulas
+  stay. When the workout is deleted, the cells are cleared.
+- More sets than rows under an exercise: rows are inserted under it. An
+  exercise missing from the week's block gets new rows (with its name and rest
+  note) just above "TOT serie", whose row count is updated. Inserted rows go
+  across the whole week, so the other sessions get an empty row there.
+- Problems here never fail the sync: the reply carries them in `warnings`.
+
 ## Misure.gs: weight and measurements
 
 Bound to your own spreadsheet with the tabs **Peso giornaliero** and **Misure**.
@@ -99,7 +122,8 @@ response is `{ "ok": true, ... }` or `{ "ok": false, "error": "..." }`.
 Each op removes the rows whose column A is in `ids` (every row when `replace`
 is true), appends `rows`, sorts by the `sort` columns and rewrites the sheet.
 `textCols` are formatted as plain text so values like `1-2` are not turned
-into dates.
+into dates. The reply is `{ "ok": true, "warnings": [ "..." ] }`, with the
+problems met while writing the F1 Cut sheet.
 
 ### Misure.gs
 
