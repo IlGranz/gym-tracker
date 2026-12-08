@@ -39,3 +39,24 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Building the APK on this PC (Windows)
+
+The app reaches the phone as a local release APK (`assembleRelease` + `adb install -r`), not Expo Go or EAS.
+
+The native libraries (Reanimated, Skia) generate paths longer than 260 characters. Windows long paths are enabled, but the default CMake 3.22.1 in the Android SDK ships ninja 1.10, which cannot handle them: the build fails after ~6 minutes in `buildCMakeRelWithDebInfo` with `ninja: error: mkdir(...): No such file or directory`. Use CMake 3.31.6 (ninja 1.12), which is installed. **Before every build**, especially right after `npx expo prebuild --clean` (it deletes `android/local.properties`), write `android/local.properties` with forward slashes (backslashes need escaping in this file):
+
+```properties
+sdk.dir=C:/Users/edogr/AppData/Local/Android/Sdk
+cmake.dir=C:/Users/edogr/AppData/Local/Android/Sdk/cmake/3.31.6
+```
+
+Then:
+
+```bash
+cd android && ./gradlew assembleRelease     # ~6-15 min, run in the background
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+- Run `npx expo prebuild --clean --platform android` only when native dependencies or `app.json` changed. Do not leave a shell sitting inside `android/` when running it (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
+- The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before `prebuild --clean` and compare afterwards.
