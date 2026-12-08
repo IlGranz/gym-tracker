@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,9 +8,9 @@ import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { fmtAgo, fmtDuration } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, routineItems, startWorkout } from '../../lib/repo';
-import { C, routineColor, S } from '../../lib/theme';
+import { C, clay, routineColor, S } from '../../lib/theme';
 import { useNow } from '../../lib/timer';
-import { qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { QButton, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -62,7 +63,14 @@ export default function HomeScreen() {
                 <Muted>
                   {r.items.length} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
                 </Muted>
-                <Button title="Inizia" icon="play" style={{ marginTop: S[4] }} onPress={() => start(r.id)} />
+                <QButton
+                  label="Inizia"
+                  variant="ghost"
+                  block
+                  icon={(c) => <Ionicons name="play" size={20} color={c} />}
+                  style={styles.start}
+                  onPress={() => start(r.id)}
+                />
               </Card>
             </Animated.View>
           );
@@ -82,4 +90,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  // A quiet olive pill with yellow text (the ghost variant's color), so the
+  // grey cards do not all carry a filled accent button.
+  start: { marginTop: S[4], backgroundColor: C.accentSoft, ...clay.sm },
 });
