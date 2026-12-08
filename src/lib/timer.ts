@@ -1,5 +1,10 @@
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
+import {
+  AndroidAudioContentType,
+  AndroidAudioUsage,
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from 'expo-notifications';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getSetting, setSetting } from './repo';
 
@@ -10,9 +15,17 @@ import { getSetting, setSetting } from './repo';
  * app is in the background or killed. The sound comes from a local
  * notification scheduled for that timestamp with `delivery: 'alarmClock'`
  * (AlarmManager.setAlarmClock), which Android battery savers do not delay.
+ *
+ * The channel plays assets/sounds/rest_done.wav (bundled by the
+ * expo-notifications plugin in app.json) on the alarm stream, so it follows
+ * the alarm volume and still rings when the phone is on silent.
  */
 
-const CHANNEL_ID = 'rest-timer';
+// Android never changes the sound of an existing channel: when the sound
+// changes, use a new id and add the old one to OLD_CHANNEL_IDS.
+const CHANNEL_ID = 'rest-timer-pop';
+const OLD_CHANNEL_IDS = ['rest-timer'];
+const SOUND = 'rest_done.wav';
 const STORAGE_KEY = 'rest_timer';
 
 export type RestTimer = {
@@ -54,7 +67,7 @@ function reschedule() {
         content: {
           title: 'Recupero finito',
           body: state.label ? `Prossima serie: ${state.label}` : 'Si riparte!',
-          sound: 'default',
+          sound: SOUND,
           priority: Notifications.AndroidNotificationPriority.MAX,
           vibrate: [0, 400, 200, 400],
         },
@@ -145,11 +158,19 @@ export async function setupNotifications() {
     name: 'Timer di recupero',
     description: 'Suona quando finisce il recupero tra le serie',
     importance: AndroidImportance.MAX,
-    sound: 'default',
+    sound: SOUND,
+    audioAttributes: {
+      usage: AndroidAudioUsage.ALARM,
+      contentType: AndroidAudioContentType.SONIFICATION,
+    },
     enableVibrate: true,
     vibrationPattern: [0, 400, 200, 400],
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
+  // Drop the channels of earlier sounds, so settings show only the current one.
+  for (const id of OLD_CHANNEL_IDS) {
+    await Notifications.deleteNotificationChannelAsync(id).catch(() => {});
+  }
 
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted && perm.canAskAgain) {

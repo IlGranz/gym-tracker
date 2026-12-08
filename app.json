@@ -37,7 +37,8 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#f2cf3c"
+          "color": "#f2cf3c",
+          "sounds": ["./assets/sounds/rest_done.wav"]
         }
       ],
       "expo-font"
