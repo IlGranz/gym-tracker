@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { AlertHost } from '../components/AlertHost';
 import { initDb } from '../lib/db';
 import { syncInBackground } from '../lib/sheets';
 import { APP_THEME, C } from '../lib/theme';
@@ -60,6 +61,8 @@ export default function RootLayout() {
           <Stack.Screen name="schede" options={{ title: 'Schede' }} />
           <Stack.Screen name="scheda/[id]" options={{ title: 'Scheda' }} />
         </Stack>
+        {/* Draws showAlert() dialogs as Quiete sheets. */}
+        <AlertHost />
       </ThemeProvider>
     </QuieteProvider>
   );

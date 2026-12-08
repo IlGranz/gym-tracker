@@ -1,10 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { fmtClock } from '../lib/format';
 import { C, clay, R, S } from '../lib/theme';
 import { adjustRest, stopRest, useNow, useRestTimer } from '../lib/timer';
 import { QButton, qText } from '../ui/quiete/quiete_native';
+
+/** A light tap under the finger for the timer's buttons. */
+const tap = (action: () => void) => () => {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  action();
+};
 
 /** How long the "rest finished" state stays visible before the bar hides. */
 const FINISHED_LINGER_MS = 4000;
@@ -31,7 +38,7 @@ export function RestTimerBar() {
         <View style={[styles.fill, { width: `${progress * 100}%` }]} />
       </View>
       <View style={styles.row}>
-        <QButton label="−15" small variant="soft" onPress={() => adjustRest(-15)} />
+        <QButton label="−15" small variant="soft" onPress={tap(() => adjustRest(-15))} />
         <View style={styles.center}>
           {finished ? (
             <View style={styles.doneRow}>
@@ -47,8 +54,8 @@ export function RestTimerBar() {
             </Text>
           )}
         </View>
-        <QButton label="+15" small variant="soft" onPress={() => adjustRest(15)} />
-        <QButton label={finished ? 'OK' : 'Salta'} small variant="ghost" onPress={stopRest} />
+        <QButton label="+15" small variant="soft" onPress={tap(() => adjustRest(15))} />
+        <QButton label={finished ? 'OK' : 'Salta'} small variant="ghost" onPress={tap(stopRest)} />
       </View>
     </View>
   );
