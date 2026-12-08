@@ -8,7 +8,7 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
-    // Quiete design system files, copied unchanged from D:\Quiete. The React Compiler
+    // Quiete design system files, copied unchanged from D:\dev\quiete. The React Compiler
     // rules misread Reanimated shared values (`sv.value = …`) as mutations of hook
     // arguments, so they are off for these files only.
     files: ['src/ui/quiete/**'],
