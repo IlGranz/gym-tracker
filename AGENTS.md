@@ -51,12 +51,18 @@ sdk.dir=C:/Users/edogr/AppData/Local/Android/Sdk
 cmake.dir=C:/Users/edogr/AppData/Local/Android/Sdk/cmake/3.31.6
 ```
 
-Then:
+Then build for the phone's CPU only (it is `arm64-v8a`). Without the flag the C++ of every native library is compiled four times, once per Android CPU type (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), which is most of the build time:
 
 ```bash
-cd android && ./gradlew assembleRelease     # ~6-15 min, run in the background
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a   # run in the background
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-- Run `npx expo prebuild --clean --platform android` only when native dependencies or `app.json` changed. Do not leave a shell sitting inside `android/` when running it (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
-- The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before `prebuild --clean` and compare afterwards.
+### Keeping builds short
+
+1. **Do not rebuild for JavaScript-only changes when it can be avoided.** Screens, styles and texts are JavaScript; only native dependencies, `app.json`, icons and permissions need a new APK. The intended setup is a development build (`expo-dev-client`) installed once, with JS changes sent over Wi-Fi by Metro in seconds. It is **not set up yet**: offer it to the user before starting a series of UI changes, instead of rebuilding the APK after each one.
+2. **Always pass `-PreactNativeArchitectures=arm64-v8a`** (see above). Do not edit `reactNativeArchitectures` in `android/gradle.properties`: that folder is generated.
+3. **Avoid `prebuild --clean` unless it is needed.** It deletes `android/` with its Gradle and CMake caches (and `local.properties`), so the next build starts from zero; builds on an existing `android/` reuse earlier work and are much faster. Run plain `npx expo prebuild --platform android` when `app.json`, icons or a newly added native dependency changed; use `--clean` only after removing a native dependency or when the generated project looks stale. Do not leave a shell sitting inside `android/` when running either (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
+4. **Gradle uses all 16 CPU threads by default**, so the PC is at 100% during a build. If the user is working on the PC meanwhile, add `--max-workers=8`: a bit slower, but the PC stays usable.
+
+The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before `prebuild --clean` and compare afterwards.
