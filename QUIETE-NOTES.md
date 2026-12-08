@@ -46,15 +46,16 @@ This work was done without the owner at the PC, so every choice below was made a
 
 The web is only for previewing; the real app is the Android APK.
 
+- **To look at it on the PC**: run `npm run web:preview` and open http://localhost:8090 (not 8081). Close other tabs of the preview first: only one tab at a time can open the browser database.
 - `index.js` is the native entry (`expo-router/entry`); `package.json` `main` is now `index`. `index.web.js` waits for Skia's CanvasKit and for the SQLite web worker before loading the app.
 - Copy CanvasKit once: `npx setup-skia-web public` (`public/canvaskit.wasm` is gitignored).
-- `metro.config.js` adds the `.wasm` asset type and COOP/COEP headers, as the expo-sqlite docs say. In this Expo version the dev server does not add those headers to the HTML page, so the page is not cross-origin isolated and expo-sqlite fails with "SharedArrayBuffer is not defined". For the check I used a small local proxy that adds the headers (not in the repo). This is a web-only limit of the data layer, not of the styling.
+- `metro.config.js` adds the `.wasm` asset type and COOP/COEP headers, as the expo-sqlite docs say. In this Expo version the dev server does not add those headers to the HTML page, so the page is not cross-origin isolated and expo-sqlite fails with "SharedArrayBuffer is not defined". `tools/web-preview.js` (`npm run web:preview`) works around it with a small local proxy on port 8090 that adds the headers. This is a web-only limit of the data layer, not of the styling.
 
 ## Verified
 
 - `npm run lint`: no errors, no warnings.
 - `npx tsc --noEmit`: passes.
-- Web (through the proxy, phone-sized viewport): home, Storico, Record (empty state), Misure, Altro, Schede, routine editor, exercise detail and a live workout all render with no console errors. Tried: the tab bar, the field Rise animation, the loading button error, completing a set (row highlight, rest timer card), the exercise sheet (rest ±15 s), arming and cancelling the Melt, and discarding a workout with the Melt.
+- Web (through the preview proxy, phone-sized viewport): home, Storico, Record (empty state), Misure, Altro, Schede, routine editor, exercise detail and a live workout all render with no console errors. Tried: the tab bar, the field Rise animation, the loading button error, completing a set (row highlight, rest timer card), the exercise sheet (rest ±15 s), arming and cancelling the Melt, and discarding a workout with the Melt.
 
 ## Not verified
 

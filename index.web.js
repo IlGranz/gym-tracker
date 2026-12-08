@@ -7,6 +7,12 @@
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import { openDatabaseAsync } from 'expo-sqlite';
 
-Promise.all([LoadSkiaWeb({ locateFile: (file) => `/${file}` }), openDatabaseAsync('gym-tracker.db')]).then(() => {
+// The warm-up connection is closed again, so it does not keep the database file locked.
+const warmUpDatabase = async () => {
+  const db = await openDatabaseAsync('gym-tracker.db');
+  await db.closeAsync();
+};
+
+Promise.all([LoadSkiaWeb({ locateFile: (file) => `/${file}` }), warmUpDatabase()]).then(() => {
   require('expo-router/entry');
 });
