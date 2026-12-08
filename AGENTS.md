@@ -60,7 +60,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ### Keeping builds short
 
-1. **Do not rebuild for JavaScript-only changes when it can be avoided.** Screens, styles and texts are JavaScript; only native dependencies, `app.json`, icons and permissions need a new APK. The intended setup is a development build (`expo-dev-client`) installed once, with JS changes sent over Wi-Fi by Metro in seconds. It is **not set up yet**: offer it to the user before starting a series of UI changes, instead of rebuilding the APK after each one.
+1. **Do not rebuild for JavaScript-only changes.** Screens, styles and texts are JavaScript; only native dependencies, `app.json`, icons and permissions need a new APK. Use the development build instead:
+   - The **debug** variant is the dev build: a separate app, "Diario Palestra Dev" (`com.gymtracker.app.dev`), made by `plugins/with-dev-variant.js`. It installs next to the real app and has its own, empty database. The **release** variant is the real app, unchanged (expo-dev-client is disabled in release builds).
+   - Build it only when native code changed: `./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a`, then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+   - For JS changes: start Metro (`preview_start` with name `metro`, i.e. `npx expo start`), run `adb reverse tcp:8081 tcp:8081`, and open the dev app; it loads the JS from Metro and reloads on save.
+   - Ship to the real app (release APK) only when the user wants the change for the gym.
 2. **Always pass `-PreactNativeArchitectures=arm64-v8a`** (see above). Do not edit `reactNativeArchitectures` in `android/gradle.properties`: that folder is generated.
 3. **Avoid `prebuild --clean` unless it is needed.** It deletes `android/` with its Gradle and CMake caches (and `local.properties`), so the next build starts from zero; builds on an existing `android/` reuse earlier work and are much faster. Run plain `npx expo prebuild --platform android` when `app.json`, icons or a newly added native dependency changed; use `--clean` only after removing a native dependency or when the generated project looks stale. Do not leave a shell sitting inside `android/` when running either (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
 4. **Gradle uses all 16 CPU threads by default**, so the PC is at 100% during a build. If the user is working on the PC meanwhile, add `--max-workers=8`: a bit slower, but the PC stays usable.

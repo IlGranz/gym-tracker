@@ -1,5 +1,29 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx expo lint)",
+      "Bash(adb exec-out screencap -p)",
+      "Bash(adb devices)",
+      "Bash(adb shell dumpsys window *)",
+      "Bash(adb shell dumpsys notification *)",
+      "Bash(adb shell dumpsys power *)",
+      "Bash(adb shell getprop *)",
+      "mcp__cbcffa7c-0d8c-4052-82ee-2561bcaf2a08__get_values",
+      "mcp__cbcffa7c-0d8c-4052-82ee-2561bcaf2a08__get_spreadsheet",
+      "mcp__bd42cb81-9a51-44f6-a9c2-23fb82918a7d__search_files",
+      "mcp__Claude_Browser__find",
+      "mcp__Claude_Browser__tabs_context",
+      "mcp__Claude_Browser__get_page_text",
+      "mcp__Claude_Browser__read_console_messages",
+      "mcp__claude-artifacts__read_file",
+      "mcp__claude-artifacts__list_files",
+      "mcp__claude-artifacts__get_artifact",
+      "mcp__claude-artifacts__guide",
+      "mcp__terminal__read_terminal"
+    ]
   }
 }

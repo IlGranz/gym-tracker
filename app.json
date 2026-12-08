@@ -40,7 +40,8 @@
           "color": "#f2cf3c"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "./plugins/with-dev-variant"
     ]
   }
 }

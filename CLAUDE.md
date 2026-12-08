@@ -1,6 +1,8 @@
+@AGENTS.md
+
 # Working in this repo
 
-Project rules (Expo, builds, the phone) are in `AGENTS.md`. This file is about saving the owner's usage.
+Project rules (Expo, builds, the phone) are in `AGENTS.md`, imported above. This file is about saving the owner's usage.
 
 ## Use light models for simple work
 
