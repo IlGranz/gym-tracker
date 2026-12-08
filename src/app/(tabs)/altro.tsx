@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtShortDate, fmtTime } from '../../lib/format';
 import { importWorkouts, parseImportFile, previewImport } from '../../lib/importData';
@@ -24,7 +24,8 @@ import {
   WORKOUT_HEADER,
   workoutRows,
 } from '../../lib/sheets';
-import { C } from '../../lib/theme';
+import { C, R, S } from '../../lib/theme';
+import { QBreathe, QField, QLoadingButton, QSwitch, qText, QToast } from '../../ui/quiete/quiete_native';
 
 export default function SettingsScreen() {
   const [url, setUrl] = useState(() => getSetting(SETTING_URL) ?? '');
@@ -32,6 +33,7 @@ export default function SettingsScreen() {
   const [block, setBlock] = useState(() => getSetting('block') ?? '');
   const [keepAwake, setKeepAwake] = useState(() => getSetting(SETTING_KEEP_AWAKE) === '1');
   const [busy, setBusy] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [status, setStatus] = useState(() => readStatus());
   useFocusEffect(useCallback(() => setStatus(readStatus()), []));
 
@@ -39,7 +41,7 @@ export default function SettingsScreen() {
     setBusy(label);
     try {
       const msg = await task();
-      if (msg) Alert.alert('Fatto', msg);
+      if (msg) setToast(msg);
     } catch (e) {
       Alert.alert('Errore', e instanceof Error ? e.message : String(e));
     } finally {
@@ -99,63 +101,68 @@ export default function SettingsScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SectionTitle>Google Fogli</SectionTitle>
-        <Card style={{ gap: 10 }}>
-          <Text style={styles.label}>Indirizzo dello script (URL che finisce con /exec)</Text>
-          <TextInput
-            style={styles.input}
+        <Card style={{ gap: S[3] }}>
+          <QField
+            label="Indirizzo dello script"
+            help="URL che finisce con /exec"
+            hint="https://script.google.com/macros/s/…/exec"
             value={url}
             onChangeText={setUrl}
             onEndEditing={saveConnection}
-            placeholder="https://script.google.com/macros/s/…/exec"
-            placeholderTextColor={C.faint}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
           />
-          <Text style={styles.label}>Codice segreto (facoltativo, uguale a SECRET nello script)</Text>
-          <TextInput
-            style={styles.input}
+          <QField
+            label="Codice segreto"
+            help="Facoltativo, uguale a SECRET nello script"
             value={secret}
             onChangeText={setSecret}
             onEndEditing={saveConnection}
-            placeholder="—"
-            placeholderTextColor={C.faint}
             autoCapitalize="none"
             autoCorrect={false}
             secureTextEntry
           />
-          <Muted style={{ fontSize: 13 }}>{status}</Muted>
-          {busy && busy !== 'csv' ? <ActivityIndicator color={C.accent} /> : null}
+          <Muted>{status}</Muted>
+          {busy === 'test' || busy === 'resend' ? (
+            <View style={styles.busy} accessibilityRole="progressbar" accessibilityLabel="Attendi">
+              <QBreathe size={72} />
+            </View>
+          ) : null}
           <View style={styles.row}>
             <Button
               title="Prova"
               small
               variant="secondary"
-              style={{ flex: 1 }}
+              style={{ marginTop: 6 }}
               disabled={!!busy}
               onPress={() => {
                 saveConnection();
                 run('test', async () => `Collegato a «${await testConnection()}».`);
               }}
             />
-            <Button
-              title="Sincronizza ora"
-              small
-              style={{ flex: 1.4 }}
-              disabled={!!busy}
-              onPress={() => {
-                saveConnection();
-                run('sync', async () => {
-                  if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo dello script.');
-                  await syncPending();
-                  return 'Dati inviati a Google Fogli.';
-                });
-              }}
-            />
+            <View style={{ flex: 1 }}>
+              <QLoadingButton
+                label="Sincronizza ora"
+                doneText="Dati inviati a Google Fogli."
+                onPress={async () => {
+                  saveConnection();
+                  setBusy('sync');
+                  try {
+                    if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo dello script.');
+                    await syncPending();
+                  } finally {
+                    setBusy(null);
+                    setStatus(readStatus());
+                  }
+                }}
+              />
+            </View>
           </View>
           <Button
             title="Reinvia tutto"
             small
+            block
             variant="ghost"
             disabled={!!busy}
             onPress={() =>
@@ -179,7 +186,7 @@ export default function SettingsScreen() {
               )
             }
           />
-          <Muted style={{ fontSize: 12, lineHeight: 17 }}>
+          <Muted>
             Come collegarlo: nel tuo foglio Google apri Estensioni → Apps Script, incolla lo script del progetto
             (cartella google-apps-script), poi Esegui il deployment → Nuovo deployment → App web, con accesso «Chiunque».
             Copia qui l’URL che ti viene dato. Gli allenamenti vengono inviati da soli quando premi «Fine».
@@ -187,43 +194,41 @@ export default function SettingsScreen() {
         </Card>
 
         <SectionTitle>Allenamento</SectionTitle>
-        <Card style={{ gap: 14 }}>
-          <View>
-            <Text style={styles.label}>Blocco corrente</Text>
-            <TextInput
-              style={styles.input}
-              value={block}
-              onChangeText={setBlock}
-              onEndEditing={() => setSetting('block', block.trim() || null)}
-              placeholder="es. F1-B Cut"
-              placeholderTextColor={C.faint}
-            />
-            <Muted style={{ fontSize: 12, marginTop: 4 }}>Viene salvato su ogni nuovo allenamento e inviato a Fogli.</Muted>
-          </View>
+        <Card style={{ gap: S[4] }}>
+          <QField
+            label="Blocco corrente"
+            help="Viene salvato su ogni nuovo allenamento e inviato a Fogli."
+            hint="es. F1-B Cut"
+            value={block}
+            onChangeText={setBlock}
+            onEndEditing={() => setSetting('block', block.trim() || null)}
+          />
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.switchTitle}>Schermo sempre acceso</Text>
-              <Muted style={{ fontSize: 12 }}>Durante l’allenamento lo schermo non si spegne da solo</Muted>
+              <Muted>Durante l’allenamento lo schermo non si spegne da solo</Muted>
             </View>
-            <Switch
+            <QSwitch
+              label="Schermo sempre acceso"
               value={keepAwake}
               onValueChange={(v) => {
                 setKeepAwake(v);
                 setSetting(SETTING_KEEP_AWAKE, v ? '1' : null);
               }}
-              trackColor={{ true: C.accent, false: C.border }}
-              thumbColor={C.text}
             />
           </View>
         </Card>
 
         <SectionTitle>Dati</SectionTitle>
         <View style={styles.row}>
-          <Button title="CSV allenamenti" small variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('workouts')} />
-          <Button title="CSV misure" small variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('measurements')} />
+          <Button title="CSV allenamenti" small block variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('workouts')} />
+          <Button title="CSV misure" small block variant="secondary" style={{ flex: 1 }} onPress={() => exportCsv('measurements')} />
         </View>
-        <Button title="Importa allenamenti (file JSON)" small variant="ghost" style={{ marginTop: 10 }} onPress={pickImport} />
+        <Button title="Importa allenamenti (file JSON)" small block variant="ghost" style={{ marginTop: S[3] }} onPress={pickImport} />
       </ScrollView>
+      <View style={styles.toast} pointerEvents="box-none">
+        <QToast message={toast} onHide={() => setToast(null)} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -238,18 +243,10 @@ function readStatus(): string {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 48 },
-  label: { color: C.muted, fontSize: 13, fontWeight: '700' },
-  input: {
-    backgroundColor: C.card2,
-    color: C.text,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    marginTop: 4,
-  },
-  row: { flexDirection: 'row', gap: 10 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchTitle: { color: C.text, fontSize: 15, fontWeight: '700' },
+  content: { padding: S[4], paddingBottom: S[7] },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: S[4] },
+  busy: { alignItems: 'center', borderRadius: R.lg },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
+  switchTitle: { ...qText.headline, color: C.ink },
+  toast: { position: 'absolute', left: S[4], right: S[4], bottom: S[4] },
 });

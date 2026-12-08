@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E0F12",
+    "backgroundColor": "#0c0c0d",
     "ios": {
       "supportsTablet": true
     },
@@ -15,7 +15,7 @@
       "package": "com.gymtracker.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0E0F12",
+        "backgroundColor": "#0c0c0d",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -37,9 +37,10 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#F5A524"
+          "color": "#f2cf3c"
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

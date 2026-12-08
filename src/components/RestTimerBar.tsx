@@ -1,13 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { fmtClock } from '../lib/format';
-import { C } from '../lib/theme';
+import { C, clay, R, S } from '../lib/theme';
 import { adjustRest, stopRest, useNow, useRestTimer } from '../lib/timer';
+import { QButton, qText } from '../ui/quiete/quiete_native';
 
 /** How long the "rest finished" state stays visible before the bar hides. */
 const FINISHED_LINGER_MS = 4000;
 
-/** Countdown bar shown at the bottom of the workout screen while resting. */
+/** Countdown card shown at the bottom of the workout screen while resting. */
 export function RestTimerBar() {
   const timer = useRestTimer();
   const now = useNow(250, timer != null);
@@ -24,26 +26,29 @@ export function RestTimerBar() {
   const progress = Math.min(1, Math.max(0, remaining / timer.duration));
 
   return (
-    <View style={[styles.wrap, finished && styles.wrapDone]}>
+    <View style={styles.wrap}>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%` }]} />
       </View>
       <View style={styles.row}>
-        <Pressable style={styles.adj} onPress={() => adjustRest(-15)} hitSlop={8}>
-          <Text style={styles.adjText}>−15</Text>
-        </Pressable>
+        <QButton label="−15" small variant="soft" onPress={() => adjustRest(-15)} />
         <View style={styles.center}>
-          <Text style={[styles.time, finished && { color: C.success }]}>
-            {finished ? 'Recupero finito' : fmtClock(Math.ceil(remaining))}
-          </Text>
-          {timer.label && <Text style={styles.label} numberOfLines={1}>Prossima: {timer.label}</Text>}
+          {finished ? (
+            <View style={styles.doneRow}>
+              <Ionicons name="checkmark-circle-outline" size={24} color={C.success} />
+              <Text style={styles.doneText}>Recupero finito</Text>
+            </View>
+          ) : (
+            <Text style={styles.time}>{fmtClock(Math.ceil(remaining))}</Text>
+          )}
+          {timer.label && (
+            <Text style={styles.label} numberOfLines={1}>
+              Prossima: {timer.label}
+            </Text>
+          )}
         </View>
-        <Pressable style={styles.adj} onPress={() => adjustRest(15)} hitSlop={8}>
-          <Text style={styles.adjText}>+15</Text>
-        </Pressable>
-        <Pressable style={styles.skip} onPress={stopRest} hitSlop={8}>
-          <Text style={styles.skipText}>{finished ? 'OK' : 'Salta'}</Text>
-        </Pressable>
+        <QButton label="+15" small variant="soft" onPress={() => adjustRest(15)} />
+        <QButton label={finished ? 'OK' : 'Salta'} small variant="ghost" onPress={stopRest} />
       </View>
     </View>
   );
@@ -51,20 +56,22 @@ export function RestTimerBar() {
 
 const styles = StyleSheet.create({
   wrap: {
-    backgroundColor: C.card2,
-    borderTopWidth: 1,
-    borderColor: C.border,
-    paddingBottom: 10,
+    marginHorizontal: S[4],
+    marginBottom: S[2],
+    marginTop: S[1],
+    paddingHorizontal: S[3],
+    paddingTop: S[3],
+    paddingBottom: S[3],
+    backgroundColor: C.surfaceRaised,
+    borderRadius: R.lg,
+    ...clay.base,
   },
-  wrapDone: { backgroundColor: C.successBg },
-  track: { height: 4, backgroundColor: C.border },
-  fill: { height: 4, backgroundColor: C.accent },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, gap: 8 },
+  track: { height: 6, borderRadius: R.full, backgroundColor: C.surfaceSunken, overflow: 'hidden', ...clay.pressed },
+  fill: { height: 6, borderRadius: R.full, backgroundColor: C.accent },
+  row: { flexDirection: 'row', alignItems: 'center', paddingTop: S[3], gap: S[2] },
   center: { flex: 1, alignItems: 'center' },
-  time: { color: C.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  label: { color: C.muted, fontSize: 12, marginTop: 2 },
-  adj: { backgroundColor: C.card, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12 },
-  adjText: { color: C.text, fontSize: 15, fontWeight: '700' },
-  skip: { backgroundColor: C.accent, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
-  skipText: { color: C.accentText, fontSize: 15, fontWeight: '800' },
+  time: { ...qText.numberMd, fontSize: 32, lineHeight: 36, color: C.ink, fontVariant: ['tabular-nums'] },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 36 },
+  doneText: { ...qText.headline, color: C.success },
+  label: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
 });

@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '../../components/ExercisePicker';
-import { Button, Muted, Placeholder } from '../../components/ui';
+import { Button, Muted, Placeholder, type IconName } from '../../components/ui';
 import { fmtRest } from '../../lib/format';
 import {
   addRoutineItem,
@@ -15,7 +16,8 @@ import {
   routineItems,
   updateRoutineItem,
 } from '../../lib/repo';
-import { C } from '../../lib/theme';
+import { C, clay, R, S } from '../../lib/theme';
+import { QCard, QDeleteButton, QField, QPressable, qFont, qText } from '../../ui/quiete/quiete_native';
 import type { RoutineItem } from '../../lib/types';
 
 const REST_STEP = 15;
@@ -41,22 +43,10 @@ export default function RoutineEditorScreen() {
     else setName(routine.name);
   };
 
-  const confirmDelete = () =>
-    Alert.alert(
-      'Eliminare la scheda?',
-      `«${name}» verrà eliminata. Gli allenamenti già fatti con questa scheda restano nello storico.`,
-      [
-        { text: 'Annulla', style: 'cancel' },
-        {
-          text: 'Elimina',
-          style: 'destructive',
-          onPress: () => {
-            deleteRoutine(routineId);
-            router.back();
-          },
-        },
-      ],
-    );
+  const remove = () => {
+    deleteRoutine(routineId);
+    router.back();
+  };
 
   const totalSets = items.reduce((s, i) => s + i.sets, 0);
 
@@ -64,9 +54,9 @@ export default function RoutineEditorScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
       <Stack.Screen options={{ title: name.trim() || 'Scheda' }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
-        <Text style={styles.label}>Nome</Text>
-        <TextInput
-          style={styles.nameInput}
+        <QField
+          label="Nome"
+          hint="Nome della scheda"
           value={name}
           onChangeText={(t) => {
             setName(t);
@@ -74,14 +64,12 @@ export default function RoutineEditorScreen() {
             if (t.trim()) renameRoutine(routineId, t);
           }}
           onEndEditing={saveName}
-          placeholder="Nome della scheda"
-          placeholderTextColor={C.faint}
         />
-        <Muted style={{ marginTop: 6, marginBottom: 14 }}>
+        <Muted style={{ marginTop: S[2], marginBottom: S[5] }}>
           {items.length} esercizi · {totalSets} serie
         </Muted>
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: S[4] }}>
           {items.map((item, i) => (
             <ItemCard
               key={item.id}
@@ -113,8 +101,11 @@ export default function RoutineEditorScreen() {
           ))}
         </View>
 
-        <Button title="+ Aggiungi esercizio" variant="secondary" onPress={() => setPickerOpen(true)} style={{ marginTop: 14 }} />
-        <Button title="Elimina scheda" variant="danger" onPress={confirmDelete} style={{ marginTop: 8 }} />
+        <Button title="Aggiungi esercizio" icon="add" variant="secondary" onPress={() => setPickerOpen(true)} style={{ marginTop: S[5] }} />
+        <View style={styles.delete}>
+          <Muted style={{ textAlign: 'center' }}>Gli allenamenti già fatti con questa scheda restano nello storico.</Muted>
+          <QDeleteButton label="Elimina scheda" confirmLabel="Conferma" cancelLabel="Annulla" onConfirm={remove} />
+        </View>
       </ScrollView>
 
       <ExercisePicker
@@ -149,23 +140,23 @@ function ItemCard({
   const [rir, setRir] = useState(item.target_rir ?? '');
 
   return (
-    <View style={styles.card}>
+    <QCard>
       <View style={styles.cardHeader}>
         <Text style={styles.exName} numberOfLines={1}>
           {item.name}
         </Text>
-        <SmallBtn label="↑" disabled={!canMoveUp} onPress={() => onMove(-1)} />
-        <SmallBtn label="↓" disabled={!canMoveDown} onPress={() => onMove(1)} />
-        <SmallBtn label="✕" danger onPress={onRemove} />
+        <SmallBtn icon="arrow-up" label="Sposta su" disabled={!canMoveUp} onPress={() => onMove(-1)} />
+        <SmallBtn icon="arrow-down" label="Sposta giù" disabled={!canMoveDown} onPress={() => onMove(1)} />
+        <SmallBtn icon="close" label="Rimuovi" danger onPress={onRemove} />
       </View>
 
       <View style={styles.controls}>
         <View style={styles.control}>
           <Text style={styles.controlLabel}>Serie</Text>
           <View style={styles.stepper}>
-            <SmallBtn label="−" disabled={item.sets <= 1} onPress={() => onChange({ sets: item.sets - 1 })} />
+            <SmallBtn icon="remove" label="Meno serie" disabled={item.sets <= 1} onPress={() => onChange({ sets: item.sets - 1 })} />
             <Text style={styles.stepValue}>{item.sets}</Text>
-            <SmallBtn label="+" onPress={() => onChange({ sets: item.sets + 1 })} />
+            <SmallBtn icon="add" label="Più serie" onPress={() => onChange({ sets: item.sets + 1 })} />
           </View>
         </View>
 
@@ -180,7 +171,9 @@ function ItemCard({
               updateRoutineItem(item.id, { target_rir: t.trim() || null });
             }}
             placeholder="es. 1-2"
-            placeholderTextColor={C.faint}
+            placeholderTextColor={C.inkFaint}
+            selectionColor={C.accentInk}
+            cursorColor={C.accentInk}
             autoCapitalize="none"
           />
         </View>
@@ -189,60 +182,70 @@ function ItemCard({
           <Text style={styles.controlLabel}>Recupero</Text>
           <View style={styles.stepper}>
             <SmallBtn
-              label="−"
+              icon="remove"
+              label="Meno recupero"
               disabled={item.rest_sec <= MIN_REST}
               onPress={() => onChange({ rest_sec: Math.max(MIN_REST, item.rest_sec - REST_STEP) })}
             />
             <Text style={[styles.stepValue, { minWidth: 54 }]}>{fmtRest(item.rest_sec)}</Text>
-            <SmallBtn label="+" onPress={() => onChange({ rest_sec: item.rest_sec + REST_STEP })} />
+            <SmallBtn icon="add" label="Più recupero" onPress={() => onChange({ rest_sec: item.rest_sec + REST_STEP })} />
           </View>
         </View>
       </View>
-    </View>
+    </QCard>
   );
 }
 
-function SmallBtn({ label, onPress, disabled, danger }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
+function SmallBtn({
+  icon,
+  label,
+  onPress,
+  disabled,
+  danger,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={6} style={[styles.smallBtn, disabled && { opacity: 0.25 }]}>
-      <Text style={[styles.smallBtnText, danger && { color: C.danger }]}>{label}</Text>
-    </Pressable>
+    <QPressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.smallBtn, disabled ? styles.disabled : clay.sm]}>
+      <Ionicons name={icon} size={20} color={danger ? C.danger : C.ink} />
+    </QPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16 },
-  label: { color: C.muted, fontSize: 13, fontWeight: '700', marginBottom: 4 },
-  nameInput: {
-    backgroundColor: C.card,
-    color: C.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 18,
-    fontWeight: '800',
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  card: { backgroundColor: C.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: C.border },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
-  exName: { flex: 1, color: C.accent, fontSize: 16, fontWeight: '800' },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  control: { gap: 4 },
-  controlLabel: { color: C.faint, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  stepValue: { color: C.text, fontSize: 16, fontWeight: '800', minWidth: 22, textAlign: 'center' },
+  content: { padding: S[4] },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: S[3] },
+  exName: { ...qText.headline, flex: 1, color: C.ink },
+  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: S[4] },
+  control: { gap: S[1] },
+  controlLabel: { ...qText.label, color: C.inkMuted, textTransform: 'uppercase' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
+  stepValue: { ...qText.headline, ...qFont('800'), color: C.ink, minWidth: 22, textAlign: 'center', fontVariant: ['tabular-nums'] },
   rirInput: {
-    backgroundColor: C.card2,
-    color: C.text,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    fontSize: 15,
-    fontWeight: '700',
+    ...qText.body,
+    ...qFont('600'),
+    color: C.ink,
+    height: 40,
+    paddingVertical: 0,
+    paddingHorizontal: S[3],
+    borderWidth: 1.5,
+    borderColor: C.lineField,
+    borderRadius: R.md,
     minWidth: 80,
     textAlign: 'center',
   },
-  smallBtn: { backgroundColor: C.card2, borderRadius: 8, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  smallBtnText: { color: C.text, fontSize: 17, fontWeight: '800' },
+  smallBtn: {
+    backgroundColor: C.surfaceRaised,
+    borderRadius: R.full,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: { opacity: 0.4 },
+  delete: { alignItems: 'center', gap: S[3], marginTop: S[5] },
 });

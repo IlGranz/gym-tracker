@@ -1,12 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Calendar } from '../../components/Calendar';
-import { Card, Muted, SectionTitle } from '../../components/ui';
+import { breath, Card, Muted, SectionTitle } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
-import { C, routineColor } from '../../lib/theme';
+import { C, clay, R, routineColor, S } from '../../lib/theme';
+import { qText } from '../../ui/quiete/quiete_native';
 
 export default function HistoryScreen() {
   const [workouts, setWorkouts] = useState(listWorkoutSummaries);
@@ -56,9 +58,11 @@ export default function HistoryScreen() {
       {shown.length === 0 ? (
         <Muted>{selected ? 'Nessun allenamento in questo giorno.' : 'Nessun allenamento in questo mese.'}</Muted>
       ) : (
-        <View style={{ gap: 10 }}>
-          {shown.map((w) => (
-            <WorkoutListItem key={w.id} w={w} />
+        <View style={{ gap: S[4] }}>
+          {shown.map((w, i) => (
+            <Animated.View key={w.id} entering={breath(i)}>
+              <WorkoutListItem w={w} />
+            </Animated.View>
           ))}
         </View>
       )}
@@ -76,9 +80,9 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  stat: { flex: 1, backgroundColor: C.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.border },
-  statValue: { color: C.text, fontSize: 20, fontWeight: '800' },
-  statLabel: { color: C.muted, fontSize: 12, marginTop: 2 },
+  content: { padding: S[4], paddingBottom: S[6] },
+  stats: { flexDirection: 'row', gap: S[4], marginTop: S[5] },
+  stat: { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, paddingVertical: S[3], paddingHorizontal: S[4], ...clay.base },
+  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
 });

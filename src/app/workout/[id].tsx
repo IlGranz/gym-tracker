@@ -1,13 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Muted, Placeholder } from '../../components/ui';
 import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
 import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
-import { C } from '../../lib/theme';
+import { C, S } from '../../lib/theme';
+import { QDeleteButton, qFont, qText } from '../../ui/quiete/quiete_native';
 
 /** A finished workout: summary, every set, edit and delete. */
 export default function WorkoutDetailScreen() {
@@ -35,19 +37,11 @@ export default function WorkoutDetailScreen() {
     setVersion((v) => v + 1);
   };
 
-  const confirmDelete = () =>
-    Alert.alert('Eliminare l’allenamento?', 'L’operazione non si può annullare.', [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Elimina',
-        style: 'destructive',
-        onPress: () => {
-          deleteWorkout(workoutId);
-          syncInBackground();
-          router.back();
-        },
-      },
-    ]);
+  const remove = () => {
+    deleteWorkout(workoutId);
+    syncInBackground();
+    router.back();
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
@@ -62,8 +56,8 @@ export default function WorkoutDetailScreen() {
             ),
         }}
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
-        <Card style={{ marginBottom: 14 }}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + S[6] }]} keyboardShouldPersistTaps="handled">
+        <Card style={{ marginBottom: S[5] }}>
           <Text style={styles.date}>{fmtLongDate(workout.started_at)}</Text>
           <Muted>
             {fmtTime(workout.started_at)} – {fmtTime(workout.ended_at)} · {fmtDuration(workout.ended_at - workout.started_at)}
@@ -79,13 +73,14 @@ export default function WorkoutDetailScreen() {
         {editing ? (
           <WorkoutEditor workoutId={workoutId} />
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: S[4] }}>
             {items.map((item) => {
               const itemSets = sets.filter((s) => s.item_id === item.id);
               return (
                 <Card key={item.id}>
-                  <Pressable onPress={() => router.push(`/esercizio/${item.exercise_id}`)}>
-                    <Text style={styles.exName}>{item.name} ›</Text>
+                  <Pressable onPress={() => router.push(`/esercizio/${item.exercise_id}`)} style={styles.exRow} accessibilityRole="link">
+                    <Text style={styles.exName}>{item.name}</Text>
+                    <Ionicons name="chevron-forward" size={18} color={C.inkMuted} />
                   </Pressable>
                   {itemSets.map((s) => (
                     <View key={s.id} style={styles.setRow}>
@@ -96,7 +91,9 @@ export default function WorkoutDetailScreen() {
                 </Card>
               );
             })}
-            <Button title="Elimina allenamento" variant="danger" onPress={confirmDelete} />
+            <View style={styles.delete}>
+              <QDeleteButton label="Elimina allenamento" confirmLabel="Conferma" cancelLabel="Annulla" onConfirm={remove} />
+            </View>
           </View>
         )}
       </ScrollView>
@@ -114,13 +111,15 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 12 },
-  date: { color: C.text, fontSize: 18, fontWeight: '800', marginBottom: 2 },
-  stats: { flexDirection: 'row', marginTop: 14 },
-  statValue: { color: C.text, fontSize: 20, fontWeight: '800' },
-  statLabel: { color: C.muted, fontSize: 12 },
-  exName: { color: C.accent, fontSize: 16, fontWeight: '800', marginBottom: 8 },
-  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
-  setNum: { color: C.faint, width: 26, fontSize: 14, fontWeight: '700' },
-  setText: { color: C.text, fontSize: 15, fontVariant: ['tabular-nums'] },
+  content: { padding: S[4] },
+  date: { ...qText.headline, color: C.ink, marginBottom: 2 },
+  stats: { flexDirection: 'row', marginTop: S[4] },
+  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statLabel: { ...qText.caption, color: C.inkMuted },
+  exRow: { flexDirection: 'row', alignItems: 'center', gap: S[1], marginBottom: S[2], minHeight: 32 },
+  exName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1] },
+  setNum: { ...qText.callout, ...qFont('700'), color: C.inkMuted, width: 26 },
+  setText: { ...qText.body, color: C.ink, fontVariant: ['tabular-nums'] },
+  delete: { alignItems: 'center', marginTop: S[2] },
 });

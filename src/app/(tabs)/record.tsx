@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Placeholder } from '../../components/ui';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
-import { C } from '../../lib/theme';
+import { C, S } from '../../lib/theme';
+import { QCard, QField, qText } from '../../ui/quiete/quiete_native';
 
 export default function RecordsScreen() {
   const [list, setList] = useState(exerciseOverviews);
@@ -25,15 +26,9 @@ export default function RecordsScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
-        <TextInput
-          style={styles.search}
-          placeholder="Cerca esercizio"
-          placeholderTextColor={C.faint}
-          value={query}
-          onChangeText={setQuery}
-        />
+        <QField label="Cerca esercizio" value={query} onChangeText={setQuery} style={styles.search} autoCorrect={false} />
       }
-      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+      ItemSeparatorComponent={() => <View style={{ height: S[4] }} />}
       renderItem={({ item }) => <RecordRow e={item} />}
     />
   );
@@ -42,10 +37,7 @@ export default function RecordsScreen() {
 function RecordRow({ e }: { e: ExerciseOverview }) {
   const { maxWeight, bestE1rm, maxReps } = e.records;
   return (
-    <Pressable
-      onPress={() => router.push(`/esercizio/${e.exercise_id}`)}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
-    >
+    <QCard onPress={() => router.push(`/esercizio/${e.exercise_id}`)} style={styles.row}>
       <View style={{ flex: 1 }}>
         <Text style={styles.name}>{e.name}</Text>
         <Text style={styles.meta}>
@@ -62,7 +54,7 @@ function RecordRow({ e }: { e: ExerciseOverview }) {
           </>
         )}
       </View>
-    </Pressable>
+    </QCard>
   );
 }
 
@@ -76,31 +68,12 @@ function Big({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
-  search: {
-    backgroundColor: C.card,
-    color: C.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginBottom: 14,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.card,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: C.border,
-    gap: 10,
-  },
-  name: { color: C.text, fontSize: 16, fontWeight: '800' },
-  meta: { color: C.muted, fontSize: 13, marginTop: 2 },
-  values: { flexDirection: 'row', gap: 14 },
-  bigValue: { color: C.gold, fontSize: 18, fontWeight: '800' },
-  bigLabel: { color: C.faint, fontSize: 11 },
+  content: { padding: S[4], paddingBottom: S[6] },
+  search: { marginBottom: S[5] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
+  name: { ...qText.headline, color: C.ink },
+  meta: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
+  values: { flexDirection: 'row', gap: S[4] },
+  bigValue: { ...qText.numberMd, color: C.accentInk, fontVariant: ['tabular-nums'] },
+  bigLabel: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted },
 });

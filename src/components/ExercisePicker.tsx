@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ensureExercise, listExercises } from '../lib/repo';
-import { C } from '../lib/theme';
+import { C, S } from '../lib/theme';
+import { QButton, QField, qFont, qText } from '../ui/quiete/quiete_native';
 
 /** Full-screen list to pick an exercise, or create a new one from the search text. */
 export function ExercisePicker({
@@ -31,17 +33,10 @@ export function ExercisePicker({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.root}>
         <View style={styles.header}>
-          <TextInput
-            style={styles.search}
-            placeholder="Cerca o crea un esercizio"
-            placeholderTextColor={C.faint}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-          />
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Text style={styles.close}>Chiudi</Text>
-          </Pressable>
+          <QField style={{ flex: 1 }} label="Cerca o crea un esercizio" value={query} onChangeText={setQuery} autoFocus autoCorrect={false} />
+          <View style={{ paddingTop: 10 }}>
+            <QButton label="Chiudi" variant="ghost" onPress={onClose} />
+          </View>
         </View>
         <FlatList
           data={filtered}
@@ -50,7 +45,10 @@ export function ExercisePicker({
           ListHeaderComponent={
             q && !exact ? (
               <Pressable style={styles.row} onPress={() => pick(ensureExercise(query))}>
-                <Text style={styles.create}>+ Crea «{query.trim()}»</Text>
+                <View style={styles.createRow}>
+                  <Ionicons name="add" size={22} color={C.accentInk} />
+                  <Text style={styles.create}>Crea «{query.trim()}»</Text>
+                </View>
               </Pressable>
             ) : undefined
           }
@@ -68,29 +66,18 @@ export function ExercisePicker({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },
-  search: {
-    flex: 1,
-    backgroundColor: C.card,
-    color: C.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  close: { color: C.accent, fontSize: 16, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: S[4], paddingVertical: S[3], gap: S[2] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: S[4],
+    minHeight: 56,
     borderBottomWidth: 1,
-    borderColor: C.border,
+    borderColor: C.line,
   },
-  name: { color: C.text, fontSize: 16 },
-  tag: { color: C.muted, fontSize: 12 },
-  create: { color: C.accent, fontSize: 16, fontWeight: '700' },
+  name: { ...qText.body, color: C.ink, flexShrink: 1 },
+  tag: { ...qText.caption, color: C.inkMuted },
+  createRow: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
+  create: { ...qText.body, ...qFont('700'), color: C.accentInk },
 });

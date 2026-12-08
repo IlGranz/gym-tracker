@@ -1,24 +1,34 @@
-// Dark color palette used across the app.
-export const C = {
-  bg: '#0E0F12',
-  card: '#17191E',
-  card2: '#1F2228',
-  border: '#2A2E36',
-  text: '#F2F3F5',
-  muted: '#8A909C',
-  faint: '#555B66',
-  accent: '#F5A524',
-  accentText: '#1A1204',
-  success: '#3DD68C',
-  successBg: '#15301F',
-  danger: '#F05252',
-  gold: '#FFD43B',
-};
+import { qTokens, type QThemeName } from '../ui/quiete/quiete_native';
 
-/** One color per routine, picked by its position. */
-export const ROUTINE_COLORS = ['#F5A524', '#4EA8FF', '#3DD68C', '#C084FC', '#FF6B8A', '#2DD4BF'];
+/** The app's one Quiete theme. It never changes at runtime. */
+export const APP_THEME: QThemeName = 'gymYellow';
+
+/**
+ * The theme's colors, for module-level StyleSheets. Same values as `useQ().c`
+ * inside the QuieteProvider: the theme is fixed, so they can be read statically.
+ */
+export const C = qTokens.themes[APP_THEME];
+/** Spacing (4px grid), radii and durations from the Quiete tokens. */
+export const S = qTokens.space;
+export const R = qTokens.radius;
+
+/** Clay shadows go through the boxShadow style prop (inset included). */
+export const clay = {
+  base: { boxShadow: C.shadowClay },
+  sm: { boxShadow: C.shadowClaySm },
+  accent: { boxShadow: C.shadowClayAccent },
+  pressed: { boxShadow: C.shadowClayPressed },
+  float: { boxShadow: C.shadowFloat },
+} as const;
+
+/**
+ * One color per routine, picked by its position. These are graphic colors
+ * (dots in the calendar and next to routine names), so they start from the
+ * Quiete palette (sun, sky) and the theme's success green.
+ */
+export const ROUTINE_COLORS = ['#f2cf3c', '#69c3ff', '#5fd08a', '#C084FC', '#FF6B8A', '#2DD4BF'];
 
 export function routineColor(position: number | null | undefined): string {
-  if (position == null) return C.muted;
+  if (position == null) return C.inkMuted;
   return ROUTINE_COLORS[position % ROUTINE_COLORS.length];
 }

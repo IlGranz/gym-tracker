@@ -1,12 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LineChart } from '../../components/LineChart';
-import { Button, Card, Muted, SectionTitle } from '../../components/ui';
+import { Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/format';
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
-import { C } from '../../lib/theme';
+import { C, S } from '../../lib/theme';
+import { QChip, QField, QLoadingButton, qText } from '../../ui/quiete/quiete_native';
 import type { Measurement, MeasurementField } from '../../lib/types';
 
 type Draft = Record<MeasurementField, string>;
@@ -40,19 +42,18 @@ export default function MeasurementsScreen() {
     setDraft(draftFor(next));
   };
 
-  const save = () => {
+  const save = async () => {
     const values = Object.fromEntries(MEASUREMENT_FIELDS.map((f) => [f.key, parseNum(draft.values[f.key])])) as Record<
       MeasurementField,
       number | null
     >;
     if (Object.values(values).every((v) => v == null)) {
-      Alert.alert('Nessun valore', 'Inserisci almeno una misura.');
-      return;
+      // Shown under the button by QLoadingButton.
+      throw new Error('Inserisci almeno una misura.');
     }
     saveMeasurement(date, values, draft.notes.trim() || null);
     setList(listMeasurements());
     syncInBackground();
-    Alert.alert('Salvato', `Misure del ${fmtShortDate(keyToTs(date))} salvate.`);
   };
 
   const confirmDelete = (m: Measurement) =>
@@ -80,54 +81,55 @@ export default function MeasurementsScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Card>
           <View style={styles.dateRow}>
-            <Pressable onPress={() => changeDay(-1)} hitSlop={12}>
-              <Text style={styles.arrow}>‹</Text>
+            <Pressable onPress={() => changeDay(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Giorno precedente">
+              <Ionicons name="chevron-back" size={24} color={C.accentInk} />
             </Pressable>
             <Text style={styles.date}>{date === today ? 'Oggi' : fmtLongDate(keyToTs(date))}</Text>
-            <Pressable onPress={() => changeDay(1)} hitSlop={12} disabled={date === today}>
-              <Text style={[styles.arrow, date === today && { opacity: 0.2 }]}>›</Text>
+            <Pressable
+              onPress={() => changeDay(1)}
+              disabled={date === today}
+              style={[styles.arrow, date === today && { opacity: 0.4 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Giorno successivo"
+            >
+              <Ionicons name="chevron-forward" size={24} color={C.accentInk} />
             </Pressable>
           </View>
 
           <View style={styles.grid}>
             {MEASUREMENT_FIELDS.map((f) => (
-              <View key={f.key} style={styles.field}>
-                <Text style={styles.label}>
-                  {f.label} <Text style={styles.unit}>({f.unit})</Text>
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  value={draft.values[f.key]}
-                  onChangeText={(t) => setDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
-                  placeholder={last?.[f.key] != null ? fmtNum(last[f.key]) : '—'}
-                  placeholderTextColor={C.faint}
-                  keyboardType="decimal-pad"
-                  selectTextOnFocus
-                />
-              </View>
+              <QField
+                key={f.key}
+                style={styles.field}
+                label={`${f.label} (${f.unit})`}
+                value={draft.values[f.key]}
+                onChangeText={(t) => setDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
+                hint={last?.[f.key] != null ? fmtNum(last[f.key]) : undefined}
+                keyboardType="decimal-pad"
+                selectTextOnFocus
+              />
             ))}
           </View>
-          <TextInput
-            style={[styles.input, styles.notes]}
+          <QField
+            style={styles.notes}
+            label="Note (facoltative)"
             value={draft.notes}
             onChangeText={(t) => setDraft((d) => ({ ...d, notes: t }))}
-            placeholder="Note (facoltative)"
-            placeholderTextColor={C.faint}
             multiline
           />
-          <Button title="Salva misure" onPress={save} style={{ marginTop: 12 }} />
+          <View style={{ marginTop: S[4] }}>
+            <QLoadingButton
+              label="Salva misure"
+              doneText={`Misure del ${fmtShortDate(keyToTs(date))} salvate.`}
+              onPress={save}
+            />
+          </View>
         </Card>
 
         <SectionTitle>Andamento</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {MEASUREMENT_FIELDS.map((f) => (
-            <Pressable
-              key={f.key}
-              onPress={() => setChartField(f.key)}
-              style={[styles.chip, chartField === f.key && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, chartField === f.key && styles.chipTextActive]}>{f.label}</Text>
-            </Pressable>
+            <QChip key={f.key} label={f.label} on={chartField === f.key} onPress={() => setChartField(f.key)} />
           ))}
         </ScrollView>
         <Card>
@@ -138,13 +140,13 @@ export default function MeasurementsScreen() {
         {list.length === 0 ? (
           <Muted>Nessuna misura salvata.</Muted>
         ) : (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: S[4] }}>
             {list.map((m) => (
               <Pressable key={m.id} onLongPress={() => confirmDelete(m)} onPress={() => {
                 setDate(m.date);
                 setDraft(draftFor(m.date));
               }}>
-                <Card style={{ paddingVertical: 12 }}>
+                <Card>
                   <Text style={styles.histDate}>{fmtShortDate(keyToTs(m.date))}</Text>
                   <Text style={styles.histValues}>
                     {MEASUREMENT_FIELDS.filter((f) => m[f.key] != null)
@@ -155,7 +157,7 @@ export default function MeasurementsScreen() {
                 </Card>
               </Pressable>
             ))}
-            <Muted style={{ fontSize: 12 }}>Tocca per modificare, tieni premuto per eliminare.</Muted>
+            <Muted>Tocca per modificare, tieni premuto per eliminare.</Muted>
           </View>
         )}
       </ScrollView>
@@ -164,30 +166,16 @@ export default function MeasurementsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 48 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  arrow: { color: C.accent, fontSize: 28, fontWeight: '700', paddingHorizontal: 10 },
-  date: { color: C.text, fontSize: 17, fontWeight: '800' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  content: { padding: S[4], paddingBottom: S[6] },
+  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S[3] },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  date: { ...qText.headline, color: C.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: S[3] },
   field: { width: '48%' },
-  label: { color: C.muted, fontSize: 13, fontWeight: '700', marginBottom: 4 },
-  unit: { color: C.faint, fontWeight: '400' },
-  input: {
-    backgroundColor: C.card2,
-    color: C.text,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  notes: { marginTop: 12, fontSize: 15, fontWeight: '400', minHeight: 44 },
-  chips: { gap: 8, paddingBottom: 10 },
-  chip: { backgroundColor: C.card, borderRadius: 16, paddingVertical: 7, paddingHorizontal: 12, borderWidth: 1, borderColor: C.border },
-  chipActive: { backgroundColor: C.accent, borderColor: C.accent },
-  chipText: { color: C.muted, fontSize: 13, fontWeight: '700' },
-  chipTextActive: { color: C.accentText },
-  histDate: { color: C.text, fontSize: 15, fontWeight: '700' },
-  histValues: { color: C.muted, fontSize: 13, marginTop: 4, lineHeight: 19 },
-  histNotes: { color: C.faint, fontSize: 13, marginTop: 4, fontStyle: 'italic' },
+  notes: { marginTop: S[3] },
+  // Room for the clay shadows of the chips.
+  chips: { gap: S[2], paddingVertical: S[3], paddingHorizontal: S[1] },
+  histDate: { ...qText.headline, color: C.ink },
+  histValues: { ...qText.caption, color: C.inkMuted, marginTop: S[1], fontVariant: ['tabular-nums'] },
+  histNotes: { ...qText.caption, color: C.inkMuted, marginTop: S[1], fontStyle: 'italic' },
 });

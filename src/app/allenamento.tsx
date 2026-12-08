@@ -1,18 +1,31 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
-import { Button, Placeholder } from '../components/ui';
+import { breath, Button, Placeholder } from '../components/ui';
 import { WorkoutEditor, type SetCompletedInfo } from '../components/WorkoutEditor';
-import { fmtClock } from '../lib/format';
+import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
 import { detectPRs, type PRHit } from '../lib/stats';
-import { C } from '../lib/theme';
+import { C, clay, R, S } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
+import {
+  QButton,
+  QDeleteButton,
+  QFinishBig,
+  QFinishEyebrow,
+  QFinishRow,
+  QFinishWave,
+  qText,
+  qTokens,
+  type QFinishWaveHandle,
+} from '../ui/quiete/quiete_native';
 
 const KEEP_AWAKE_TAG = 'workout';
 
@@ -22,8 +35,12 @@ const PR_BANNER_MS = 4500;
 /** The workout in progress. */
 export default function WorkoutScreen() {
   const [workout] = useState(activeWorkout);
-  const now = useNow(1000, workout != null);
+  const [finished, setFinished] = useState(false);
+  const [summary, setSummary] = useState<ReactNode[]>([]);
+  const wave = useRef<QFinishWaveHandle>(null);
+  const now = useNow(1000, workout != null && !finished);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
   const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -42,6 +59,30 @@ export default function WorkoutScreen() {
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
+  /** Shows the summary in place of the workout screen. */
+  const openSummary = () => router.replace(`/workout/${workout.id}`);
+
+  const finishNow = () => {
+    const endedAt = Date.now();
+    finishWorkout(workout.id);
+    stopRest();
+    syncInBackground();
+    setFinished(true);
+    // The finish wave rolls out from the "Fine" button in the header (top right).
+    const done = workoutSets(workout.id).filter((s) => s.done);
+    const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+    setSummary([
+      <QFinishEyebrow key="name">{workout.name}</QFinishEyebrow>,
+      <QFinishBig key="time">{fmtDuration(endedAt - workout.started_at)}</QFinishBig>,
+      <QFinishRow key="sets" label="Serie" value={String(done.length)} />,
+      <QFinishRow key="volume" label="Volume" value={fmtVolume(volume)} />,
+      <View key="done" style={{ marginTop: S[5] }}>
+        <QButton label="Fatto" onPress={openSummary} />
+      </View>,
+    ]);
+    wave.current?.play({ x: width - S[7], y: 0 });
+  };
+
   const finish = () => {
     const done = workoutSets(workout.id).filter((s) => s.done).length;
     if (done === 0) {
@@ -53,16 +94,7 @@ export default function WorkoutScreen() {
     }
     Alert.alert('Terminare l’allenamento?', 'Le serie non completate verranno eliminate.', [
       { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Termina',
-        onPress: () => {
-          finishWorkout(workout.id);
-          stopRest();
-          syncInBackground();
-          // Show the summary in place of the workout screen.
-          router.replace(`/workout/${workout.id}`);
-        },
-      },
+      { text: 'Termina', onPress: finishNow },
     ]);
   };
 
@@ -82,43 +114,52 @@ export default function WorkoutScreen() {
     prTimer.current = setTimeout(() => setPr(null), PR_BANNER_MS);
   };
 
-  const discard = () =>
-    Alert.alert('Scartare l’allenamento?', 'Tutte le serie di questa sessione verranno eliminate.', [
-      { text: 'Annulla', style: 'cancel' },
-      { text: 'Scarta', style: 'destructive', onPress: discardNow },
-    ]);
-
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
       <Stack.Screen
         options={{
           title: workout.name,
-          headerRight: () => <Button title="Fine" small onPress={finish} />,
+          headerRight: finished ? () => null : () => <Button title="Fine" small onPress={finish} />,
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <WorkoutEditor
-          workoutId={workout.id}
-          onSetCompleted={onSetCompleted}
-          header={(stats) => (
-            <View style={styles.stats}>
-              <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
-              <Stat label="Serie" value={`${stats.done}/${stats.total}`} />
-              {workout.block ? <Stat label="Blocco" value={workout.block} /> : null}
-            </View>
-          )}
-          footer={<Button title="Scarta allenamento" variant="danger" onPress={discard} />}
-        />
-      </ScrollView>
-      <View style={{ paddingBottom: insets.bottom }}>
-        <RestTimerBar />
-      </View>
-      {pr && (
-        <Pressable style={styles.prBanner} onPress={() => setPr(null)}>
-          <Text style={styles.prTitle}>🏆 Nuovo record · {pr.exercise}</Text>
-          <Text style={styles.prText}>{pr.hits.map((h) => `${h.label} ${h.value}`).join('  ·  ')}</Text>
-        </Pressable>
-      )}
+      <QFinishWave ref={wave} summary={summary} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <WorkoutEditor
+            workoutId={workout.id}
+            onSetCompleted={onSetCompleted}
+            header={(stats) => (
+              <View style={styles.stats}>
+                <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
+                <Stat label="Serie" value={`${stats.done}/${stats.total}`} />
+                {workout.block ? <Stat label="Blocco" value={workout.block} /> : null}
+              </View>
+            )}
+            footer={
+              <View style={styles.discard}>
+                <QDeleteButton label="Scarta allenamento" confirmLabel="Conferma" cancelLabel="Annulla" onConfirm={discardNow} />
+              </View>
+            }
+          />
+        </ScrollView>
+        <View style={{ paddingBottom: insets.bottom }}>
+          <RestTimerBar />
+        </View>
+        {pr && (
+          <Animated.View
+            style={styles.prBanner}
+            entering={breath(0)}
+            exiting={FadeOut.duration(qTokens.duration.base)}
+          >
+            <Pressable style={styles.prInner} onPress={() => setPr(null)} accessibilityRole="button">
+              <Ionicons name="trophy-outline" size={22} color={C.accentInk} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.prTitle}>Nuovo record · {pr.exercise}</Text>
+                <Text style={styles.prText}>{pr.hits.map((h) => `${h.label} ${h.value}`).join('  ·  ')}</Text>
+              </View>
+            </Pressable>
+          </Animated.View>
+        )}
+      </QFinishWave>
     </KeyboardAvoidingView>
   );
 }
@@ -126,30 +167,38 @@ export default function WorkoutScreen() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+        {value}
+      </Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 12, paddingBottom: 40 },
-  stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: C.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: C.border },
-  statValue: { color: C.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statLabel: { color: C.muted, fontSize: 12, marginTop: 2 },
+  content: { padding: S[4], paddingBottom: S[6] },
+  stats: { flexDirection: 'row', gap: S[4] },
+  stat: {
+    flex: 1,
+    backgroundColor: C.surface,
+    borderRadius: R.lg,
+    paddingVertical: S[3],
+    paddingHorizontal: S[4],
+    ...clay.base,
+  },
+  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
+  discard: { alignItems: 'center', marginTop: S[4] },
   prBanner: {
     position: 'absolute',
-    top: 10,
-    left: 12,
-    right: 12,
-    backgroundColor: '#2B240A',
-    borderColor: C.gold,
-    borderWidth: 1.5,
-    borderRadius: 14,
-    padding: 14,
-    elevation: 8,
+    top: S[3],
+    left: S[4],
+    right: S[4],
+    backgroundColor: C.surfaceRaised,
+    borderRadius: R.lg,
+    boxShadow: `${C.shadowClay}, ${C.shadowFloat}`,
   },
-  prTitle: { color: C.gold, fontSize: 16, fontWeight: '800' },
-  prText: { color: C.text, fontSize: 14, marginTop: 4 },
+  prInner: { flexDirection: 'row', alignItems: 'center', gap: S[3], padding: S[4] },
+  prTitle: { ...qText.headline, color: C.ink },
+  prText: { ...qText.callout, color: C.inkMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
 });

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { ReactNode, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,9 +16,10 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
-import { C } from '../lib/theme';
+import { C, clay, R, S } from '../lib/theme';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
+import { QButton, QCard, QDeleteButton, QPressable, QSheet, qFont, qText } from '../ui/quiete/quiete_native';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {
@@ -71,7 +73,7 @@ export function WorkoutEditor({
   };
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: S[4] }}>
       {header?.(stats)}
       {items.map((item, i) => (
         <ExerciseCard
@@ -89,7 +91,7 @@ export function WorkoutEditor({
           onCompleted={(s) => handleCompleted(s, item)}
         />
       ))}
-      <Button title="+ Aggiungi esercizio" variant="secondary" onPress={() => setPickerOpen(true)} />
+      <Button title="Aggiungi esercizio" icon="add" variant="secondary" onPress={() => setPickerOpen(true)} />
       {footer}
       <ExercisePicker
         visible={pickerOpen}
@@ -103,6 +105,7 @@ export function WorkoutEditor({
     </View>
   );
 }
+
 
 function ExerciseCard({
   item,
@@ -126,18 +129,11 @@ function ExerciseCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const allDone = sets.length > 0 && sets.every((s) => s.done);
 
-  const confirmRemove = () =>
-    Alert.alert('Rimuovere esercizio?', `${item.name} e le sue serie verranno eliminati.`, [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Rimuovi',
-        style: 'destructive',
-        onPress: () => {
-          removeWorkoutItem(item.id);
-          onChanged();
-        },
-      },
-    ]);
+  const remove = () => {
+    setMenuOpen(false);
+    removeWorkoutItem(item.id);
+    onChanged();
+  };
 
   const changeRest = (delta: number) => {
     updateWorkoutItem(item.id, { rest_sec: Math.max(15, item.rest_sec + delta) });
@@ -145,28 +141,56 @@ function ExerciseCard({
   };
 
   return (
-    <View style={[styles.card, allDone && { borderColor: C.success }]}>
+    <QCard>
       <View style={styles.cardHeader}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.exName}>{item.name}</Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.exName}>{item.name}</Text>
+            {allDone ? <Ionicons name="checkmark-circle" size={20} color={C.success} accessibilityLabel="Completato" /> : null}
+          </View>
           <Text style={styles.target}>
             {item.target_rir ? `RIR ${item.target_rir} · ` : ''}Recupero {fmtRest(item.rest_sec)}
           </Text>
         </View>
-        <Pressable onPress={() => setMenuOpen((o) => !o)} hitSlop={12} style={styles.menuBtn}>
-          <Text style={styles.menuBtnText}>⋯</Text>
+        <Pressable onPress={() => setMenuOpen(true)} hitSlop={8} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Opzioni esercizio">
+          <Ionicons name="ellipsis-horizontal" size={22} color={C.inkMuted} />
         </Pressable>
       </View>
 
-      {menuOpen && (
-        <View style={styles.menu}>
-          <MenuChip label="↑ Su" disabled={!canMoveUp} onPress={() => onMove(-1)} />
-          <MenuChip label="↓ Giù" disabled={!canMoveDown} onPress={() => onMove(1)} />
-          <MenuChip label="Rec −15s" onPress={() => changeRest(-15)} />
-          <MenuChip label="Rec +15s" onPress={() => changeRest(15)} />
-          <MenuChip label="Rimuovi" danger onPress={confirmRemove} />
-        </View>
-      )}
+      <QSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        label={item.name}
+        pages={[
+          <View key="menu" style={styles.sheet}>
+            <View>
+              <Text style={styles.sheetTitle}>{item.name}</Text>
+              <Text style={styles.target}>Recupero {fmtRest(item.rest_sec)}</Text>
+            </View>
+            <View style={styles.sheetRow}>
+              <View style={{ flex: 1 }}>
+                <QButton label="Su" small block variant="soft" disabled={!canMoveUp} onPress={() => onMove(-1)}
+                  icon={(c) => <Ionicons name="arrow-up" size={20} color={c} />} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <QButton label="Giù" small block variant="soft" disabled={!canMoveDown} onPress={() => onMove(1)}
+                  icon={(c) => <Ionicons name="arrow-down" size={20} color={c} />} />
+              </View>
+            </View>
+            <View style={styles.sheetRow}>
+              <View style={{ flex: 1 }}>
+                <QButton label="Rec −15s" small block variant="soft" onPress={() => changeRest(-15)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <QButton label="Rec +15s" small block variant="soft" onPress={() => changeRest(15)} />
+              </View>
+            </View>
+            <View style={styles.sheetDelete}>
+              <QDeleteButton label="Rimuovi" confirmLabel="Conferma" cancelLabel="Annulla" onConfirm={remove} />
+            </View>
+          </View>,
+        ]}
+      />
 
       <View style={styles.colHeader}>
         <Text style={[styles.colText, styles.cSet]}>SERIE</Text>
@@ -188,24 +212,20 @@ function ExerciseCard({
         />
       ))}
 
-      <Pressable
-        style={styles.addSet}
-        onPress={() => {
-          addSet(item.id);
-          onChanged();
-        }}
-      >
-        <Text style={styles.addSetText}>+ Aggiungi serie</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function MenuChip({ label, onPress, disabled, danger }: { label: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} style={[styles.chip, disabled && { opacity: 0.35 }]}>
-      <Text style={[styles.chipText, danger && { color: C.danger }]}>{label}</Text>
-    </Pressable>
+      <View style={{ marginTop: S[2] }}>
+        <QButton
+          label="Aggiungi serie"
+          small
+          block
+          variant="ghost"
+          icon={(c) => <Ionicons name="add" size={20} color={c} />}
+          onPress={() => {
+            addSet(item.id);
+            onChanged();
+          }}
+        />
+      </View>
+    </QCard>
   );
 }
 
@@ -293,7 +313,9 @@ function SetRowView({
           save(t, reps, rir);
         }}
         placeholder={prev?.weight != null ? fmtNum(prev.weight) : bodyweight ? 'PC' : 'kg'}
-        placeholderTextColor={C.faint}
+        placeholderTextColor={C.inkFaint}
+        selectionColor={C.accentInk}
+        cursorColor={C.accentInk}
         keyboardType="decimal-pad"
         selectTextOnFocus
       />
@@ -305,7 +327,9 @@ function SetRowView({
           save(weight, t, rir);
         }}
         placeholder={prev?.reps != null ? String(prev.reps) : '—'}
-        placeholderTextColor={C.faint}
+        placeholderTextColor={C.inkFaint}
+        selectionColor={C.accentInk}
+        cursorColor={C.accentInk}
         keyboardType="number-pad"
         selectTextOnFocus
       />
@@ -317,63 +341,67 @@ function SetRowView({
           save(weight, reps, t);
         }}
         placeholder={prev?.rir != null ? fmtNum(prev.rir) : '—'}
-        placeholderTextColor={C.faint}
+        placeholderTextColor={C.inkFaint}
+        selectionColor={C.accentInk}
+        cursorColor={C.accentInk}
         keyboardType="decimal-pad"
         selectTextOnFocus
       />
-      <Pressable onPress={toggle} style={[styles.check, styles.cCheck, done && styles.checkDone]} hitSlop={6}>
-        <Text style={[styles.checkText, done && { color: C.bg }]}>✓</Text>
-      </Pressable>
+      <View style={styles.cCheck}>
+        <QPressable
+          onPress={toggle}
+          accessibilityLabel={done ? 'Serie completata' : 'Completa la serie'}
+          style={[styles.check, done ? styles.checkDone : clay.sm]}
+        >
+          <Ionicons name="checkmark" size={20} color={done ? C.accentInk : C.inkMuted} />
+        </QPressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: C.card,
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
-  exName: { color: C.accent, fontSize: 17, fontWeight: '800' },
-  target: { color: C.muted, fontSize: 13, marginTop: 2 },
-  menuBtn: { paddingHorizontal: 8 },
-  menuBtnText: { color: C.muted, fontSize: 22, fontWeight: '800', lineHeight: 22 },
-  menu: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  chip: { backgroundColor: C.card2, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10 },
-  chipText: { color: C.text, fontSize: 13, fontWeight: '600' },
-  colHeader: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 6 },
-  colText: { color: C.faint, fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 6, borderRadius: 8 },
-  setRowDone: { backgroundColor: C.successBg },
-  setNum: { color: C.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  prev: { color: C.muted, fontSize: 13, textAlign: 'center' },
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: S[2] },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
+  exName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  target: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
+  menuBtn: { width: 44, height: 44, marginTop: -S[2], marginRight: -S[3], alignItems: 'center', justifyContent: 'center' },
+  sheet: { gap: S[4], paddingBottom: S[2] },
+  sheetTitle: { ...qText.title2, color: C.ink },
+  sheetRow: { flexDirection: 'row', gap: S[4] },
+  sheetDelete: { alignItems: 'center', marginTop: S[2] },
+  colHeader: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6 },
+  colText: { ...qText.label, fontSize: 11, letterSpacing: 0.2, color: C.inkMuted, textAlign: 'center' },
+  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6, borderRadius: R.md },
+  setRowDone: { backgroundColor: C.accentSoft },
+  setNum: { ...qText.callout, ...qFont('700'), color: C.ink, textAlign: 'center' },
+  prev: { ...qText.caption, color: C.inkMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
   input: {
-    backgroundColor: C.card2,
-    color: C.text,
-    borderRadius: 8,
-    paddingVertical: 8,
-    fontSize: 16,
-    fontWeight: '600',
+    ...qText.body,
+    ...qFont('600'),
+    color: C.ink,
+    height: 40,
+    paddingVertical: 0,
+    paddingHorizontal: S[1],
+    borderWidth: 1.5,
+    borderColor: C.lineField,
+    borderRadius: R.md,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   check: {
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: C.card2,
+    width: 40,
+    height: 40,
+    borderRadius: R.full,
+    backgroundColor: C.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkDone: { backgroundColor: C.success },
-  checkText: { color: C.muted, fontSize: 18, fontWeight: '900' },
-  cSet: { width: 34 },
+  checkDone: { backgroundColor: C.accentSoft, ...clay.pressed },
+  cSet: { width: 38 },
   cPrev: { flex: 1 },
   cKg: { width: 62 },
   cReps: { width: 50 },
   cRir: { width: 44 },
   cCheck: { width: 40 },
-  addSet: { marginTop: 8, paddingVertical: 10, alignItems: 'center', borderRadius: 8, backgroundColor: C.card2 },
-  addSetText: { color: C.text, fontSize: 14, fontWeight: '700' },
 });

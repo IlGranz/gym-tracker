@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Skia web runtime, copied by `npx setup-skia-web public`
+/public/canvaskit.wasm

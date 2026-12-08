@@ -1,12 +1,13 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LineChart } from '../../components/LineChart';
 import { Card, Muted, Placeholder, SectionTitle } from '../../components/ui';
 import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
 import { getExercise, updateExercise } from '../../lib/repo';
 import { computeRecords, exerciseSessions, exerciseSets, type RecordEntry } from '../../lib/stats';
-import { C } from '../../lib/theme';
+import { C, clay, R, S } from '../../lib/theme';
+import { qFont, QSwitch, qText } from '../../ui/quiete/quiete_native';
 
 /** Records, progress chart and full history of one exercise. */
 export default function ExerciseScreen() {
@@ -45,7 +46,7 @@ export default function ExerciseScreen() {
         <LineChart points={points} unit={useE1rm ? ' kg' : ''} />
       </Card>
       {useE1rm && (
-        <Muted style={{ marginTop: 6, fontSize: 12 }}>
+        <Muted style={{ marginTop: S[2] }}>
           1RM stimato = peso × (1 + (reps + RIR) / 30). Il RIR conta: 100 × 5 @2 vale come 7 reps a cedimento.
         </Muted>
       )}
@@ -54,17 +55,15 @@ export default function ExerciseScreen() {
       {sessions.length === 0 ? (
         <Muted>Nessuna serie completata.</Muted>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: S[4] }}>
           {[...sessions].reverse().map((s) => (
-            <Pressable key={s.workout_id} onPress={() => router.push(`/workout/${s.workout_id}`)}>
-              <Card style={{ paddingVertical: 12 }}>
+            <Card key={s.workout_id} onPress={() => router.push(`/workout/${s.workout_id}`)}>
                 <View style={styles.sessionTop}>
                   <Text style={styles.sessionDate}>{fmtShortDate(s.started_at)}</Text>
                   {s.bestE1rm != null && <Text style={styles.sessionE1rm}>1RM ≈ {fmtNum(Math.round(s.bestE1rm))} kg</Text>}
                 </View>
                 <Text style={styles.sessionSets}>{s.sets.map((x) => fmtSet(x.weight, x.reps, x.rir)).join('   ')}</Text>
-              </Card>
-            </Pressable>
+            </Card>
           ))}
         </View>
       )}
@@ -73,14 +72,9 @@ export default function ExerciseScreen() {
       <Card style={styles.settingRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.settingTitle}>Corpo libero</Text>
-          <Muted style={{ fontSize: 13 }}>Il peso inserito conta come zavorra (es. trazioni, dip)</Muted>
+          <Muted>Il peso inserito conta come zavorra (es. trazioni, dip)</Muted>
         </View>
-        <Switch
-          value={exercise.bodyweight === 1}
-          onValueChange={toggleBodyweight}
-          trackColor={{ true: C.accent, false: C.border }}
-          thumbColor={C.text}
-        />
+        <QSwitch value={exercise.bodyweight === 1} onValueChange={toggleBodyweight} label="Corpo libero" />
       </Card>
     </ScrollView>
   );
@@ -115,25 +109,25 @@ function RecordTile({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 48 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  content: { padding: S[4], paddingBottom: S[6] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S[4] },
   tile: {
-    width: '48%',
+    width: '45%',
     flexGrow: 1,
-    backgroundColor: C.card,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: C.border,
+    backgroundColor: C.surface,
+    borderRadius: R.lg,
+    paddingVertical: S[3],
+    paddingHorizontal: S[4],
+    ...clay.base,
   },
-  tileLabel: { color: C.muted, fontSize: 12, fontWeight: '700' },
-  tileValue: { color: C.gold, fontSize: 24, fontWeight: '800', marginTop: 4 },
-  tileUnit: { color: C.muted, fontSize: 14, fontWeight: '600' },
-  tileSub: { color: C.faint, fontSize: 11, marginTop: 2 },
+  tileLabel: { ...qText.caption, ...qFont('700'), color: C.inkMuted },
+  tileValue: { ...qText.numberMd, color: C.accentInk, marginTop: S[1], fontVariant: ['tabular-nums'] },
+  tileUnit: { ...qText.callout, ...qFont('600'), color: C.inkMuted },
+  tileSub: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted, marginTop: 2 },
   sessionTop: { flexDirection: 'row', justifyContent: 'space-between' },
-  sessionDate: { color: C.text, fontSize: 15, fontWeight: '700' },
-  sessionE1rm: { color: C.gold, fontSize: 13, fontWeight: '700' },
-  sessionSets: { color: C.muted, fontSize: 14, marginTop: 6, lineHeight: 20 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  settingTitle: { color: C.text, fontSize: 15, fontWeight: '700' },
+  sessionDate: { ...qText.headline, color: C.ink },
+  sessionE1rm: { ...qText.caption, ...qFont('700'), color: C.accentInk, fontVariant: ['tabular-nums'] },
+  sessionSets: { ...qText.callout, color: C.inkMuted, marginTop: S[2], fontVariant: ['tabular-nums'] },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
+  settingTitle: { ...qText.headline, color: C.ink },
 });

@@ -1,14 +1,38 @@
-import { ReactNode } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { C } from '../lib/theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ComponentProps, ReactNode } from 'react';
+import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { FadeInDown } from 'react-native-reanimated';
+import { C, S } from '../lib/theme';
+import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant } from '../ui/quiete/quiete_native';
+
+/** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
+export const breath = (i: number) =>
+  FadeInDown.duration(qTokens.duration.slow)
+    .easing(qEase.soft)
+    .delay(Math.min(i, 8) * qTokens.duration.stagger);
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type IconName = ComponentProps<typeof Ionicons>['name'];
 
+const VARIANT: Record<ButtonVariant, QButtonVariant> = {
+  primary: 'primary',
+  secondary: 'soft',
+  ghost: 'ghost',
+  danger: 'danger',
+};
+
+/**
+ * The app's button, drawn by Quiete's QButton. `style` goes on a wrapper, so
+ * layout props like flex and margins work. Regular buttons fill the width
+ * (as before); small ones keep their size unless `block` is set.
+ */
 export function Button({
   title,
   onPress,
   variant = 'primary',
   small,
+  block,
+  icon,
   style,
   disabled,
 }: {
@@ -16,36 +40,52 @@ export function Button({
   onPress: () => void;
   variant?: ButtonVariant;
   small?: boolean;
+  block?: boolean;
+  /** An Ionicons name, drawn before the label in the label's color. */
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
 }) {
-  const bg = { primary: C.accent, secondary: C.card2, ghost: 'transparent', danger: 'transparent' }[variant];
-  const fg = { primary: C.accentText, secondary: C.text, ghost: C.accent, danger: C.danger }[variant];
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
-        style,
-      ]}
-    >
-      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: fg }]}>{title}</Text>
-    </Pressable>
+    <View style={style}>
+      <QButton
+        label={title}
+        onPress={onPress}
+        variant={VARIANT[variant]}
+        small={small}
+        block={block ?? !small}
+        disabled={disabled}
+        icon={icon ? (color) => <Ionicons name={icon} color={color} size={20} /> : undefined}
+      />
+    </View>
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+/** A Quiete clay card. */
+export function Card({
+  children,
+  style,
+  onPress,
+  tint,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  tint?: 'warm' | 'cool' | 'accent';
+}) {
+  return (
+    <QCard style={style} onPress={onPress} tint={tint}>
+      {children}
+    </QCard>
+  );
 }
 
+/** Group label, in Quiete's uppercase `label` style. */
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: object }) {
+export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
@@ -59,33 +99,14 @@ export function Placeholder({ title, text }: { title: string; text: string }) {
 }
 
 export const styles = StyleSheet.create({
-  button: {
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  buttonTextSmall: { fontSize: 14 },
-  card: {
-    backgroundColor: C.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
   sectionTitle: {
-    color: C.muted,
-    fontSize: 13,
-    fontWeight: '700',
+    ...qText.label,
+    color: C.inkMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginTop: 24,
-    marginBottom: 10,
+    marginTop: S[6],
+    marginBottom: S[3],
   },
-  muted: { color: C.muted, fontSize: 14 },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
-  placeholderTitle: { color: C.text, fontSize: 20, fontWeight: '700' },
+  muted: { ...qText.caption, color: C.inkMuted },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: S[6], gap: S[2], backgroundColor: C.bg },
+  placeholderTitle: { ...qText.title2, color: C.ink, textAlign: 'center' },
 });

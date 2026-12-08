@@ -7,4 +7,18 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // Quiete design system files, copied unchanged from D:\Quiete. The React Compiler
+    // rules misread Reanimated shared values (`sv.value = …`) as mutations of hook
+    // arguments, so they are off for these files only.
+    files: ['src/ui/quiete/**'],
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    rules: {
+      'react-hooks/immutability': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/exhaustive-deps': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+    },
+  },
 ]);

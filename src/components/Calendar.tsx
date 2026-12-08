@@ -1,6 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dateKey, MONTHS } from '../lib/format';
-import { C } from '../lib/theme';
+import { C, clay, S } from '../lib/theme';
+import { qFont, qText } from '../ui/quiete/quiete_native';
 
 const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
@@ -39,14 +41,14 @@ export function Calendar({
   return (
     <View>
       <View style={styles.header}>
-        <Pressable onPress={() => onMonthChange(-1)} hitSlop={12} style={styles.arrow}>
-          <Text style={styles.arrowText}>‹</Text>
+        <Pressable onPress={() => onMonthChange(-1)} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese precedente">
+          <Ionicons name="chevron-back" size={24} color={C.accentInk} />
         </Pressable>
         <Text style={styles.title}>
           {MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} {year}
         </Text>
-        <Pressable onPress={() => onMonthChange(1)} hitSlop={12} style={styles.arrow}>
-          <Text style={styles.arrowText}>›</Text>
+        <Pressable onPress={() => onMonthChange(1)} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese successivo">
+          <Ionicons name="chevron-forward" size={24} color={C.accentInk} />
         </Pressable>
       </View>
 
@@ -75,13 +77,20 @@ export function Calendar({
                     isSelected && styles.daySelected,
                   ]}
                 >
-                  <Text style={[styles.dayText, colors.length > 0 && styles.dayTextTrained, isSelected && { color: C.accentText }]}>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      colors.length > 0 && styles.dayTextTrained,
+                      key === today && styles.dayTextToday,
+                      isSelected && styles.dayTextSelected,
+                    ]}
+                  >
                     {day}
                   </Text>
                 </View>
                 <View style={styles.dots}>
-                  {colors.slice(0, 3).map((c, j) => (
-                    <View key={j} style={[styles.dot, { backgroundColor: c }]} />
+                  {colors.slice(0, 3).map((color, j) => (
+                    <View key={j} style={[styles.dot, { backgroundColor: color }]} />
                   ))}
                 </View>
               </Pressable>
@@ -94,19 +103,20 @@ export function Calendar({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: { color: C.text, fontSize: 17, fontWeight: '800' },
-  arrow: { paddingHorizontal: 12, paddingVertical: 4 },
-  arrowText: { color: C.accent, fontSize: 28, fontWeight: '700', lineHeight: 30 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S[2] },
+  title: { ...qText.headline, color: C.ink },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', color: C.faint, fontSize: 12, fontWeight: '700', paddingVertical: 4 },
+  weekday: { ...qText.label, flex: 1, textAlign: 'center', color: C.inkMuted, paddingVertical: S[1] },
   cell: { flex: 1, alignItems: 'center', paddingVertical: 3, height: 50 },
   day: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  dayTrained: { backgroundColor: C.card2 },
-  dayToday: { borderWidth: 1.5, borderColor: C.accent },
-  daySelected: { backgroundColor: C.accent },
-  dayText: { color: C.muted, fontSize: 14, fontWeight: '600' },
-  dayTextTrained: { color: C.text, fontWeight: '800' },
+  dayTrained: { backgroundColor: C.surfaceRaised, ...clay.sm },
+  dayToday: { borderWidth: 1.5, borderColor: C.focus },
+  daySelected: { backgroundColor: C.accentSoft, ...clay.pressed },
+  dayText: { ...qText.caption, ...qFont('600'), fontSize: 14, color: C.inkMuted, fontVariant: ['tabular-nums'] },
+  dayTextTrained: { ...qFont('800'), color: C.ink },
+  dayTextToday: { color: C.accentInk },
+  dayTextSelected: { color: C.accentInk },
   dots: { flexDirection: 'row', gap: 3, marginTop: 3, height: 5 },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
 });
