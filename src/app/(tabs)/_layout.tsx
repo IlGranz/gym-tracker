@@ -27,6 +27,7 @@ function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabB
   return (
     <View style={{ backgroundColor: C.bg, paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: insets.bottom + S[2] }}>
       <QTabBar
+        iconOnly
         items={items}
         index={state.index}
         onChange={(i) => {

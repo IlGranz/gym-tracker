@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../../lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { Button, Muted, Placeholder, type IconName } from '../../components/ui';
@@ -85,7 +86,7 @@ export default function RoutineEditorScreen() {
                 reload();
               }}
               onRemove={() =>
-                Alert.alert('Rimuovere l’esercizio?', item.name, [
+                showAlert('Rimuovere l’esercizio?', item.name, [
                   { text: 'Annulla', style: 'cancel' },
                   {
                     text: 'Rimuovi',

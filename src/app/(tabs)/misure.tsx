@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { showAlert } from '../../lib/alert';
 import { LineChart } from '../../components/LineChart';
 import { Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/format';
@@ -57,7 +58,7 @@ export default function MeasurementsScreen() {
   };
 
   const confirmDelete = (m: Measurement) =>
-    Alert.alert('Eliminare le misure?', fmtLongDate(keyToTs(m.date)), [
+    showAlert('Eliminare le misure?', fmtLongDate(keyToTs(m.date)), [
       { text: 'Annulla', style: 'cancel' },
       {
         text: 'Elimina',

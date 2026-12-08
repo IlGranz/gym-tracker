@@ -3,12 +3,13 @@ import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { showAlert } from '../lib/alert';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { breath, Button, Placeholder } from '../components/ui';
-import { WorkoutEditor, type SetCompletedInfo } from '../components/WorkoutEditor';
+import { WorkoutEditor, type SetCompletedInfo, type WorkoutStats } from '../components/WorkoutEditor';
 import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
@@ -25,6 +26,7 @@ import {
   qText,
   qTokens,
   type QFinishWaveHandle,
+  type QViewRef,
 } from '../ui/quiete/quiete_native';
 
 const KEEP_AWAKE_TAG = 'workout';
@@ -38,6 +40,10 @@ export default function WorkoutScreen() {
   const [finished, setFinished] = useState(false);
   const [summary, setSummary] = useState<ReactNode[]>([]);
   const wave = useRef<QFinishWaveHandle>(null);
+  const bottomFinish = useRef<QViewRef>(null);
+  const [stats, setStats] = useState<WorkoutStats>({ done: 0, total: 0 });
+  // Once every set is done, "Fine" leaves the header for a big button at the bottom.
+  const allDone = stats.total > 0 && stats.done === stats.total;
   const now = useNow(1000, workout != null && !finished);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -68,7 +74,7 @@ export default function WorkoutScreen() {
     stopRest();
     syncInBackground();
     setFinished(true);
-    // The finish wave rolls out from the "Fine" button in the header (top right).
+    // The finish wave rolls out of the button that ended the workout.
     const done = workoutSets(workout.id).filter((s) => s.done);
     const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
     setSummary([
@@ -80,19 +86,20 @@ export default function WorkoutScreen() {
         <QButton label="Fatto" onPress={openSummary} />
       </View>,
     ]);
-    wave.current?.play({ x: width - S[7], y: 0 });
+    if (allDone) wave.current?.play(bottomFinish);
+    else wave.current?.play({ x: width - S[7], y: 0 });
   };
 
   const finish = () => {
     const done = workoutSets(workout.id).filter((s) => s.done).length;
     if (done === 0) {
-      Alert.alert('Nessuna serie completata', 'Vuoi scartare questo allenamento?', [
+      showAlert('Nessuna serie completata', 'Vuoi scartare questo allenamento?', [
         { text: 'Annulla', style: 'cancel' },
         { text: 'Scarta', style: 'destructive', onPress: discardNow },
       ]);
       return;
     }
-    Alert.alert('Terminare l’allenamento?', 'Le serie non completate verranno eliminate.', [
+    showAlert('Terminare l’allenamento?', allDone ? undefined : 'Le serie non completate verranno eliminate.', [
       { text: 'Annulla', style: 'cancel' },
       { text: 'Termina', onPress: finishNow },
     ]);
@@ -119,7 +126,7 @@ export default function WorkoutScreen() {
       <Stack.Screen
         options={{
           title: workout.name,
-          headerRight: finished ? () => null : () => <Button title="Fine" small onPress={finish} />,
+          headerRight: finished || allDone ? () => null : () => <Button title="Fine" small onPress={finish} />,
         }}
       />
       <QFinishWave ref={wave} summary={summary} style={{ flex: 1 }}>
@@ -127,6 +134,7 @@ export default function WorkoutScreen() {
           <WorkoutEditor
             workoutId={workout.id}
             onSetCompleted={onSetCompleted}
+            onStats={setStats}
             header={(stats) => (
               <View style={styles.stats}>
                 <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
@@ -143,6 +151,14 @@ export default function WorkoutScreen() {
         </ScrollView>
         <View style={{ paddingBottom: insets.bottom }}>
           <RestTimerBar />
+          {allDone ? (
+            // Stays in place under the finish wave, which starts from it.
+            <Animated.View entering={breath(0)} style={styles.bottomFinish}>
+              <View ref={bottomFinish} collapsable={false}>
+                <Button title="Termina allenamento" icon="flag" onPress={finish} />
+              </View>
+            </Animated.View>
+          ) : null}
         </View>
         {pr && (
           <Animated.View
@@ -189,6 +205,7 @@ const styles = StyleSheet.create({
   statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   discard: { alignItems: 'center', marginTop: S[4] },
+  bottomFinish: { paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: S[3] },
   prBanner: {
     position: 'absolute',
     top: S[3],

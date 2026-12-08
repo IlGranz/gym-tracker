@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { showAlert } from '../../lib/alert';
 import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { fmtAgo, fmtDuration } from '../../lib/format';
@@ -25,7 +26,7 @@ export default function HomeScreen() {
 
   const start = (routineId: number | null) => {
     if (active) {
-      Alert.alert('Allenamento in corso', `Hai già iniziato "${active.name}". Terminalo prima di iniziarne un altro.`, [
+      showAlert('Allenamento in corso', `Hai già iniziato "${active.name}". Terminalo prima di iniziarne un altro.`, [
         { text: 'Annulla', style: 'cancel' },
         { text: 'Riprendi', onPress: () => router.push('/allenamento') },
       ]);
@@ -52,21 +53,14 @@ export default function HomeScreen() {
           return (
             <Animated.View key={r.id} entering={breath(i)}>
               <Card>
-                <View style={styles.routineTop}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.nameRow}>
-                      <View style={[styles.dot, { backgroundColor: routineColor(r.position) }]} />
-                      <Text style={styles.routineName}>{r.name}</Text>
-                    </View>
-                    <Muted>
-                      {r.items.length} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
-                    </Muted>
-                  </View>
-                  <Button title="Inizia" small variant="secondary" icon="play" onPress={() => start(r.id)} />
+                <View style={styles.nameRow}>
+                  <View style={[styles.dot, { backgroundColor: routineColor(r.position) }]} />
+                  <Text style={styles.routineName}>{r.name}</Text>
                 </View>
-                <Text style={styles.preview} numberOfLines={2}>
-                  {r.items.map((it) => it.name).join(' · ')}
-                </Text>
+                <Muted>
+                  {r.items.length} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
+                </Muted>
+                <Button title="Inizia" icon="play" style={{ marginTop: S[4] }} onPress={() => start(r.id)} />
               </Card>
             </Animated.View>
           );
@@ -83,9 +77,7 @@ const styles = StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   activeLabel: { ...qText.label, color: C.accentInk, textTransform: 'uppercase' },
   activeName: { ...qText.title2, color: C.ink, marginVertical: S[1] },
-  routineTop: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
-  preview: { ...qText.caption, color: C.inkMuted, marginTop: S[3] },
 });

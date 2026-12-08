@@ -3,7 +3,8 @@ import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { showAlert } from '../../lib/alert';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtShortDate, fmtTime } from '../../lib/format';
 import { importWorkouts, parseImportFile, previewImport } from '../../lib/importData';
@@ -43,7 +44,7 @@ export default function SettingsScreen() {
       const msg = await task();
       if (msg) setToast(msg);
     } catch (e) {
-      Alert.alert('Errore', e instanceof Error ? e.message : String(e));
+      showAlert('Errore', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
       setStatus(readStatus());
@@ -73,11 +74,11 @@ export default function SettingsScreen() {
       const file = parseImportFile(await new File(res.assets[0].uri).text());
       const p = previewImport(file);
       if (p.workouts === 0) {
-        Alert.alert('Niente da importare', 'Tutti gli allenamenti del file sono già nell’app.');
+        showAlert('Niente da importare', 'Tutti gli allenamenti del file sono già nell’app.');
         return;
       }
       const dup = p.duplicates ? `\n${p.duplicates} già presenti verranno saltati.` : '';
-      Alert.alert('Importare?', `${p.workouts} allenamenti, ${p.sets} serie.${dup}`, [
+      showAlert('Importare?', `${p.workouts} allenamenti, ${p.sets} serie.${dup}`, [
         { text: 'Annulla', style: 'cancel' },
         {
           text: 'Importa',
@@ -85,7 +86,7 @@ export default function SettingsScreen() {
             const s = importWorkouts(file);
             const created = s.newExercises.length ? `\nNuovi esercizi: ${s.newExercises.join(', ')}.` : '';
             const sync = isConfigured() ? '\nOra li invio a Google Fogli.' : '';
-            Alert.alert('Fatto', `Importati ${s.workouts} allenamenti (${s.sets} serie).${created}${sync}`);
+            showAlert('Fatto', `Importati ${s.workouts} allenamenti (${s.sets} serie).${created}${sync}`);
             setStatus(readStatus());
             // Refresh the pending count once the background send is done.
             syncInBackground().finally(() => setStatus(readStatus()));
@@ -93,7 +94,7 @@ export default function SettingsScreen() {
         },
       ]);
     } catch (e) {
-      Alert.alert('Errore', e instanceof Error ? e.message : String(e));
+      showAlert('Errore', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -166,7 +167,7 @@ export default function SettingsScreen() {
             variant="ghost"
             disabled={!!busy}
             onPress={() =>
-              Alert.alert(
+              showAlert(
                 'Reinviare tutto?',
                 'I fogli «Allenamenti» e «Misure» verranno riscritti da zero con i dati dell’app.',
                 [

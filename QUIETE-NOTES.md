@@ -6,14 +6,14 @@ This work was done without the owner at the PC, so every choice below was made a
 
 ## What changed
 
-- **Design system files**: `src/ui/quiete/quiete.tokens.js` and `src/ui/quiete/quiete_native.tsx`, copied from `D:\Quiete\design-system\assets\Code` (commit 176b777). The tokens file is unchanged. The components file has one fix (see "Fixes to the Quiete file").
+- **Design system files**: `src/ui/quiete/quiete.tokens.js` and `src/ui/quiete/quiete_native.tsx`, copied from `D:\Quiete\design-system\assets\Code` (commit 176b777). The tokens file is unchanged. The components file has a few annotated changes (see "Fixes to the Quiete file").
 - **Dependencies** (installed with `npx expo install`): `react-native-reanimated`, `react-native-worklets`, `@shopify/react-native-skia`, `expo-blur`, `expo-font`, `@expo-google-fonts/manrope`, and `react-dom` + `react-native-web` for the web preview. No Babel config is needed: `babel-preset-expo` adds the worklets plugin by itself when the package is installed (checked in `node_modules/babel-preset-expo/build/configs/expo.js`). `expo install` also added the `expo-font` config plugin to `app.json`.
 - **Root**: `src/app/_layout.tsx` loads Manrope with `useFonts(quieteFonts)` (blank `bg` screen until it is ready) and wraps the app in `<QuieteProvider theme="gymYellow">`. Headers use the theme background, no shadow, Manrope titles.
 - **Theme**: `src/lib/theme.ts` now reads every color from the Quiete tokens (`C = qTokens.themes.gymYellow`), plus `S` (spacing), `R` (radii) and `clay` (the clay shadows as `boxShadow`). The old hand-made palette is gone.
 - **`app.json`**: `backgroundColor` and the adaptive icon background are `#0c0c0d`; the notification color is the accent `#f2cf3c`.
 - **Components used**:
-  - `QTabBar` replaces the bottom tab bar, with the same Ionicons outline icons (custom `tabBar` in `src/app/(tabs)/_layout.tsx`).
-  - `QFinishWave` on finishing a workout: after confirming "Termina", the wave rolls out from the "Fine" button area and shows a short summary (name, duration, sets, volume) with a "Fatto" button that opens the workout summary, as before.
+  - `QTabBar` replaces the bottom tab bar, with the same Ionicons outline icons and no labels (custom `tabBar` in `src/app/(tabs)/_layout.tsx`).
+  - `QFinishWave` on finishing a workout: after confirming "Termina", the wave rolls out from the button that ended the workout ("Fine" in the header, or "Termina allenamento" at the bottom once every set is done) and shows a short summary (name, duration, sets, volume) with a "Fatto" button that opens the workout summary, as before.
   - `QDeleteButton` (the Melt) for definitive deletions: "Scarta allenamento", "Elimina allenamento", "Elimina scheda", and "Rimuovi" an exercise from a workout.
   - `QLoadingButton` for saves: "Salva misure" and "Sincronizza ora" (errors appear in its status line).
   - `QBreathe` replaces the spinner while "Prova" / "Reinvia tutto" run.
@@ -25,7 +25,7 @@ This work was done without the owner at the PC, so every choice below was made a
 ## Choices made
 
 - **Static colors**: StyleSheets are created at module level, so they read colors from `qTokens.themes.gymYellow` directly instead of `useQ().c`. The theme is fixed, so the values are the same.
-- **One filled accent per screen**: the "Inizia" buttons on the home cards are now soft (raised) buttons with a play icon, not yellow, because there are several per screen. In the rest timer "Salta" is a ghost button. The selected day in the calendar and a completed set use `accent-soft`, not the filled accent.
+- **Home cards**: each routine card shows name, counts and a full-width yellow "Inizia" button at the bottom; the list of exercise names is gone (asked by the user, against Quiete's "one filled accent per screen"). In the rest timer "Salta" is a ghost button. The selected day in the calendar and a completed set use `accent-soft`, not the filled accent.
 - **Titles in ink**: exercise names were yellow; Quiete wants titles in `ink`, so they are white now. Record numbers (previously gold) use `accent-ink`.
 - **Routine colors**: the colored left border on routine and workout cards became a small colored dot next to the name (a left border does not work on rounded clay cards). The first three routine colors now come from the Quiete palette (sun, sky) and the theme's success green.
 - **Glyphs to icons**: text glyphs became Ionicons (`⋯ ↑ ↓ ✕ − + ‹ › ✓`), and the leading "+" in "+ Aggiungi esercizio", "+ Aggiungi serie", "+ Nuova scheda", "+ Crea" became a plus icon. The "🏆" emoji in the new-record banner became a trophy icon (Quiete: no emoji in the interface).
@@ -35,12 +35,20 @@ This work was done without the owner at the PC, so every choice below was made a
 - **Exercise menu**: the inline row of chips under "⋯" is now a bottom sheet that stays open, so rest can be changed several times.
 - **Rest timer**: a floating clay card above the bottom edge; the countdown is `numberMd` enlarged to 32 px.
 - **Exercise picker**: stays a full-screen modal (a long scrolling list does not belong in a sheet), restyled.
-- **Tab label "Allenamento"**: kept as is; it is long for a tab cell, so `QTabBar` shrinks it to fit (see below).
+- **Tab bar without labels**: icons only (asked by the user); the names stay as accessibility labels.
+- **"Fine" moves down**: once every set of the workout is done, "Fine" leaves the header and a big yellow "Termina allenamento" button appears at the bottom of the workout screen.
+- **Alerts on the web**: React Native Web's `Alert.alert` does nothing, so every alert goes through `showAlert` in `src/lib/alert.ts`: `Alert.alert` on the phone, the browser's own `alert` / `confirm` on the web.
 - **Lint**: the React Compiler rules in `eslint-config-expo` flag Reanimated shared value writes (`sv.value = …`) in the Quiete file as errors. They are false positives, so those rules are turned off for `src/ui/quiete/**` only, in `eslint.config.js`.
 
 ## Fixes to the Quiete file
 
-`src/ui/quiete/quiete_native.tsx`, `QTabBar`: the label `Text` got `adjustsFontSizeToFit minimumFontScale={0.75}` and 2 px side padding, so a long one-word label like "Allenamento" shrinks instead of overflowing its cell. On the web `adjustsFontSizeToFit` does nothing, so the label is cut there. Worth porting back to `D:\Quiete` (or deciding on shorter labels).
+`src/ui/quiete/quiete_native.tsx`, each marked with a `gym-tracker` comment:
+
+- `QTabBar` label: `adjustsFontSizeToFit minimumFontScale={0.75}` and 2 px side padding, so a long one-word label shrinks instead of overflowing (unused now that the labels are hidden).
+- `QTabBar` `iconOnly` prop: hides the labels and draws the icons at 24 px.
+- Fluid move (`QTabBar` / `QSegment`): the pill blurs up to 5 px on the way and the colored copy of the cells up to 3 px, like the web version. It uses the `filter` style, which blurs on the web and on Android 12+ and is ignored elsewhere.
+
+Worth porting back to `D:\Quiete`.
 
 ## Web preview
 
@@ -60,7 +68,8 @@ The web is only for previewing; the real app is the Android APK.
 ## Not verified
 
 - **The real phone and the native build.** The new libraries are native modules: Expo Go is not enough, the APK must be rebuilt. The local `android/` folder was generated before these modules existed, so regenerate it first: `npx expo prebuild --clean --platform android`, then build the release APK and install it with adb as usual.
-- **The finish wave** (`QFinishWave`): it runs after an alert, and `Alert.alert` does nothing on the web, so it was never seen running. Check it on the phone: finish a workout, the wave should start near "Fine" and "Fatto" should open the summary.
+- **The finish wave on the phone** (`QFinishWave`): seen on the web, starting from "Termina allenamento" with the summary; not yet on the phone.
+- **The tab bar blur on the phone**: seen on the web; on Android it depends on the `filter` style (Android 12+).
 - `QToast`, `QBreathe` and `QLoadingButton` success paths in Altro (they need a configured Google Sheets script).
 - `expo-blur` (the haze of the finish wave) and the clay `boxShadow` rendering on Android (needs the New Architecture, which this SDK uses by default).
 - Keyboard behavior with the new field heights and the floating rest timer card.

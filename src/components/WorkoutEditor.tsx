@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { ReactNode, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
 import {
   addSet,
@@ -41,11 +42,14 @@ export function WorkoutEditor({
   onSetCompleted,
   header,
   footer,
+  onStats,
 }: {
   workoutId: number;
   onSetCompleted?: (info: SetCompletedInfo) => void;
   header?: (stats: WorkoutStats) => ReactNode;
   footer?: ReactNode;
+  /** Called whenever the count of done / total sets changes. */
+  onStats?: (stats: WorkoutStats) => void;
 }) {
   const load = () => ({ items: workoutItems(workoutId), sets: workoutSets(workoutId) });
   const [{ items, sets }, setData] = useState(load);
@@ -61,6 +65,9 @@ export function WorkoutEditor({
   }, [items, workoutId]);
 
   const stats = { done: sets.filter((s) => s.done).length, total: sets.length };
+  useEffect(() => {
+    onStats?.({ done: stats.done, total: stats.total });
+  }, [stats.done, stats.total]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCompleted = (set: SetRow, item: WorkoutItem) => {
     reload();
@@ -268,7 +275,7 @@ function SetRowView({
     const r = reps || (prev?.reps != null ? String(prev.reps) : '');
     const ri = rir || fmtNum(prev?.rir);
     if (parseNum(r) == null) {
-      Alert.alert('Mancano le ripetizioni', 'Inserisci quante ripetizioni hai fatto.');
+      showAlert('Mancano le ripetizioni', 'Inserisci quante ripetizioni hai fatto.');
       return;
     }
     setWeight(w);
@@ -281,7 +288,7 @@ function SetRowView({
   };
 
   const confirmRemove = () =>
-    Alert.alert('Eliminare la serie?', undefined, [
+    showAlert('Eliminare la serie?', undefined, [
       { text: 'Annulla', style: 'cancel' },
       {
         text: 'Elimina',

@@ -627,9 +627,16 @@ function Fluid({
       left: look.pad + pos.value * cell.value,
       width: cell.value,
       transform: [{ scaleX: 1 + 0.05 * bell }, { scaleY: 1 - 0.1 * bell }],
+      // gym-tracker change: the pill blurs on the way (up to 5px) like the web Fluid move.
+      // The `filter` style blurs on the web and on Android 12+; elsewhere it is ignored.
+      filter: `blur(${(5 * bell).toFixed(2)}px)`,
     };
   });
-  const window = useAnimatedStyle(() => ({ left: look.pad + pos.value * cell.value, width: cell.value }));
+  // gym-tracker change: the colored copy of the cells blurs with the pill.
+  const window = useAnimatedStyle(() => {
+    const bell = prog.value >= 1 ? 0 : Math.sin(Math.PI * Math.pow(prog.value, 0.8));
+    return { left: look.pad + pos.value * cell.value, width: cell.value, filter: `blur(${(3 * bell).toFixed(2)}px)` };
+  });
   const inner = useAnimatedStyle(() => ({ left: -pos.value * cell.value, width: cell.value * count }));
   const row = (color: string) => (
     <View style={{ flexDirection: 'row', flex: 1 }}>
@@ -705,7 +712,8 @@ export function QSegment({ labels, index = 0, onChange, soft }: { labels: string
 
 export type QTabItem = { label: string; icon: (color: string, size: number) => React.ReactNode };
 /** Bottom navigation: 3 to 5 items, a 22px icon and a one-word label each. */
-export function QTabBar({ items, index = 0, onChange, style }: { items: QTabItem[]; index?: number; onChange?: (i: number) => void; style?: StyleProp<ViewStyle> }) {
+// gym-tracker change: `iconOnly` hides the labels (they stay as accessibility labels).
+export function QTabBar({ items, index = 0, onChange, style, iconOnly }: { items: QTabItem[]; index?: number; onChange?: (i: number) => void; style?: StyleProp<ViewStyle>; iconOnly?: boolean }) {
   const { c } = useQ();
   const look: FluidLook = {
     pad: S[2],
@@ -726,9 +734,11 @@ export function QTabBar({ items, index = 0, onChange, style }: { items: QTabItem
         role="tab"
         renderCell={(i, color) => (
           <View style={{ alignItems: 'center', gap: 2 }}>
-            {items[i].icon(color, 22)}
+            {items[i].icon(color, iconOnly ? 24 : 22)}
+            {iconOnly ? null : <>
             {/* gym-tracker fix: a long one-word label (e.g. "Allenamento") shrinks to fit its cell */}
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[qText.label, qFont('600'), { fontSize: 12, lineHeight: 16, color, paddingHorizontal: 2 }]}>{items[i].label}</Text>
+            </>}
           </View>
         )}
       />
