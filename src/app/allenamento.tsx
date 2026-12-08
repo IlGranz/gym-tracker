@@ -55,6 +55,8 @@ export default function WorkoutScreen() {
   const { width } = useWindowDimensions();
   const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
   const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Height of the floating bottom area (rest timer, finish button), kept clear at the end of the list.
+  const [bottomSpace, setBottomSpace] = useState(0);
 
   // The ongoing notification follows the workout from its first screen.
   useEffect(() => {
@@ -143,11 +145,12 @@ export default function WorkoutScreen() {
       <Stack.Screen
         options={{
           title: workout.name,
-          headerRight: finished || allDone ? () => null : () => <Button title="Fine" small onPress={finish} />,
+          // Flat in the header: the native header clips a clay shadow into a square halo.
+          headerRight: finished || allDone ? () => null : () => <QButton label="Fine" small style={styles.flat} onPress={finish} />,
         }}
       />
       <QFinishWave ref={wave} summary={summary} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: S[6] + bottomSpace }]} keyboardShouldPersistTaps="handled">
           <WorkoutEditor
             workoutId={workout.id}
             onSetCompleted={onSetCompleted}
@@ -166,7 +169,12 @@ export default function WorkoutScreen() {
             }
           />
         </ScrollView>
-        <View style={{ paddingBottom: insets.bottom }}>
+        {/* Floats over the list like the tab bar: the sets scroll behind and around it. */}
+        <View
+          pointerEvents="box-none"
+          style={[styles.bottomArea, { paddingBottom: insets.bottom }]}
+          onLayout={(e) => setBottomSpace(e.nativeEvent.layout.height)}
+        >
           <RestTimerBar />
           {allDone ? (
             // Stays in place under the finish wave, which starts from it.
@@ -223,6 +231,8 @@ const styles = StyleSheet.create({
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   discard: { alignItems: 'center', marginTop: S[4] },
   summaryActions: { flexDirection: 'row', gap: S[3], marginTop: S[5] },
+  bottomArea: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  flat: { boxShadow: '0px 0px 0px 0px transparent' },
   bottomFinish: { paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: S[3] },
   prBanner: {
     position: 'absolute',

@@ -3,19 +3,19 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { showAlert } from '../../lib/alert';
 import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { fmtAgo, fmtDuration } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, routineItems, startWorkout } from '../../lib/repo';
 import { C, clay, routineColor, S } from '../../lib/theme';
 import { useNow } from '../../lib/timer';
-import { QButton, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { QButton, QSheet, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   // Re-read data whenever the tab comes back into focus.
   const [version, setVersion] = useState(0);
+  const [busyOpen, setBusyOpen] = useState(false);
   useFocusEffect(useCallback(() => setVersion((v) => v + 1), []));
 
   const active = activeWorkout();
@@ -29,10 +29,7 @@ export default function HomeScreen() {
 
   const start = (routineId: number | null) => {
     if (active) {
-      showAlert('Allenamento in corso', `Hai già iniziato "${active.name}". Terminalo prima di iniziarne un altro.`, [
-        { text: 'Annulla', style: 'cancel' },
-        { text: 'Riprendi', onPress: () => router.push('/allenamento') },
-      ]);
+      setBusyOpen(true);
       return;
     }
     startWorkout(routineId);
@@ -79,6 +76,36 @@ export default function HomeScreen() {
 
       <Button title="Allenamento libero" variant="secondary" style={{ marginTop: S[5] }} onPress={() => start(null)} />
       <Button title="Modifica schede" variant="ghost" style={{ marginTop: S[2] }} onPress={() => router.push('/schede')} />
+
+      {/* Shown when a workout is already in progress */}
+      <QSheet
+        visible={busyOpen}
+        onClose={() => setBusyOpen(false)}
+        label="Allenamento in corso"
+        pages={[
+          <View key="busy" style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Allenamento in corso</Text>
+            <Text style={styles.sheetText}>
+              {`Hai già iniziato «${active?.name ?? ''}». Terminalo prima di iniziarne un altro.`}
+            </Text>
+            <View style={styles.sheetActions}>
+              <View style={{ flex: 1 }}>
+                <QButton label="Annulla" variant="soft" block onPress={() => setBusyOpen(false)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <QButton
+                  label="Riprendi"
+                  block
+                  onPress={() => {
+                    setBusyOpen(false);
+                    router.push('/allenamento');
+                  }}
+                />
+              </View>
+            </View>
+          </View>,
+        ]}
+      />
     </ScrollView>
   );
 }
@@ -90,6 +117,10 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  sheet: { gap: S[4], paddingBottom: S[2] },
+  sheetTitle: { ...qText.title2, color: C.ink },
+  sheetText: { ...qText.body, color: C.inkMuted },
+  sheetActions: { flexDirection: 'row', gap: S[3] },
   // A quiet olive pill with yellow text (the ghost variant's color), so the
   // grey cards do not all carry a filled accent button.
   start: { marginTop: S[4], backgroundColor: C.accentSoft, ...clay.sm },

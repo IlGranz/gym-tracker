@@ -402,7 +402,8 @@ const styles = StyleSheet.create({
   sheetDelete: { alignItems: 'center', marginTop: S[2] },
   colHeader: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6 },
   colText: { ...qText.label, fontSize: 11, letterSpacing: 0.2, color: C.inkMuted, textAlign: 'center' },
-  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6, borderRadius: R.md },
+  // The row reaches a little past its content, so the done highlight does not end flush with the check.
+  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], paddingHorizontal: 6, marginHorizontal: -6, gap: 6, borderRadius: R.md },
   setRowDone: { backgroundColor: C.accentSoft },
   // Square the corners that touch a neighbouring done row.
   joinTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
@@ -431,9 +432,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkDone: { backgroundColor: C.accentSoft, ...clay.pressed },
-  cSet: { width: 38 },
+  cSet: { width: 32 },
   cPrev: { flex: 1 },
-  cKg: { width: 62 },
+  cKg: { width: 58 },
   cReps: { width: 50 },
   cRir: { width: 44 },
   cCheck: { width: 40 },
