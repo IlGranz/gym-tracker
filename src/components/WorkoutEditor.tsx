@@ -347,7 +347,6 @@ function SetRowView({
         selectionColor={C.accentInk}
         cursorColor={C.accentInk}
         keyboardType="decimal-pad"
-        selectTextOnFocus
       />
       <TextInput
         style={[styles.input, styles.cReps]}
@@ -361,7 +360,6 @@ function SetRowView({
         selectionColor={C.accentInk}
         cursorColor={C.accentInk}
         keyboardType="number-pad"
-        selectTextOnFocus
       />
       <TextInput
         style={[styles.input, styles.cRir]}
@@ -375,7 +373,6 @@ function SetRowView({
         selectionColor={C.accentInk}
         cursorColor={C.accentInk}
         keyboardType="decimal-pad"
-        selectTextOnFocus
       />
       <View style={styles.cCheck}>
         <QPressable

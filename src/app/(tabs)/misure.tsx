@@ -15,6 +15,10 @@ import type { Measurement, MeasurementField } from '../../lib/types';
 
 type Draft = Record<MeasurementField, string>;
 
+// Body fat is not shown any more. The draft still carries it, so a value saved
+// earlier is kept when the day is saved again.
+const SHOWN_FIELDS = MEASUREMENT_FIELDS.filter((f) => f.key !== 'bodyfat');
+
 function draftFor(date: string): { values: Draft; notes: string } {
   const m = getMeasurementByDate(date);
   const values = Object.fromEntries(MEASUREMENT_FIELDS.map((f) => [f.key, fmtNum(m?.[f.key])])) as Draft;
@@ -134,16 +138,15 @@ export default function MeasurementsScreen() {
           </View>
 
           <View style={styles.grid}>
-            {MEASUREMENT_FIELDS.map((f) => (
+            {SHOWN_FIELDS.map((f) => (
               <QField
                 key={f.key}
                 style={styles.field}
-                label={`${f.label} (${f.unit})`}
+                label={f.unit === 'cm' ? f.label : `${f.label} (${f.unit})`}
                 value={draft.values[f.key]}
                 onChangeText={(t) => editDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
                 hint={last?.[f.key] != null ? fmtNum(last[f.key]) : undefined}
                 keyboardType="decimal-pad"
-                selectTextOnFocus
               />
             ))}
           </View>
@@ -165,7 +168,7 @@ export default function MeasurementsScreen() {
 
         <SectionTitle>Andamento</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {MEASUREMENT_FIELDS.map((f) => (
+          {SHOWN_FIELDS.map((f) => (
             <QChip key={f.key} label={f.label} on={chartField === f.key} onPress={() => setChartField(f.key)} />
           ))}
         </ScrollView>
@@ -183,7 +186,7 @@ export default function MeasurementsScreen() {
                 <Card>
                   <Text style={styles.histDate}>{fmtShortDate(keyToTs(m.date))}</Text>
                   <Text style={styles.histValues}>
-                    {MEASUREMENT_FIELDS.filter((f) => m[f.key] != null)
+                    {SHOWN_FIELDS.filter((f) => m[f.key] != null)
                       .map((f) => `${f.label} ${fmtNum(m[f.key])}${f.unit === '%' ? '%' : ''}`)
                       .join(' · ')}
                   </Text>
