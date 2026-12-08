@@ -220,7 +220,7 @@ function ExerciseCard({
         <View style={styles.cCheck} />
       </View>
 
-      {sets.map((s) => (
+      {sets.map((s, i) => (
         <SetRowView
           // Remount when the set is completed elsewhere (notification), so the
           // fields show the saved values.
@@ -228,6 +228,9 @@ function ExerciseCard({
           set={s}
           prev={previous[s.idx]}
           bodyweight={item.bodyweight === 1}
+          // Done rows next to each other form one highlighted block.
+          joinTop={s.done === 1 && sets[i - 1]?.done === 1}
+          joinBottom={s.done === 1 && sets[i + 1]?.done === 1}
           onChanged={onChanged}
           onCompleted={onCompleted}
         />
@@ -254,12 +257,16 @@ function SetRowView({
   set,
   prev,
   bodyweight,
+  joinTop,
+  joinBottom,
   onChanged,
   onCompleted,
 }: {
   set: SetRow;
   prev: SetRow | undefined;
   bodyweight: boolean;
+  joinTop: boolean;
+  joinBottom: boolean;
   onChanged: () => void;
   onCompleted: (set: SetRow) => void;
 }) {
@@ -319,7 +326,7 @@ function SetRowView({
     : '—';
 
   return (
-    <View style={[styles.setRow, done && styles.setRowDone]}>
+    <View style={[styles.setRow, done && styles.setRowDone, joinTop && styles.joinTop, joinBottom && styles.joinBottom]}>
       <Pressable onLongPress={confirmRemove} style={styles.cSet} hitSlop={6}>
         <Text style={styles.setNum}>{set.idx + 1}</Text>
       </Pressable>
@@ -395,6 +402,9 @@ const styles = StyleSheet.create({
   colText: { ...qText.label, fontSize: 11, letterSpacing: 0.2, color: C.inkMuted, textAlign: 'center' },
   setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6, borderRadius: R.md },
   setRowDone: { backgroundColor: C.accentSoft },
+  // Square the corners that touch a neighbouring done row.
+  joinTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  joinBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   setNum: { ...qText.callout, ...qFont('700'), color: C.ink, textAlign: 'center' },
   prev: { ...qText.caption, color: C.inkMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
   input: {
