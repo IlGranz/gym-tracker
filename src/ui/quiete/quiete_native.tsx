@@ -4,6 +4,7 @@
 //   QuieteProvider  picks the app's one theme; useQ() reads colors, tokens and reduced motion
 //   qText / qFont   the type scale with Manrope (load quieteFonts with expo-font's useFonts)
 //   QButton QCard QChip QSwitch QToast    the base components
+//   QHalo           the Halo: an accent glow breathes in behind a card whose task is complete
 //   QField          floating label that rises letter by letter and cuts the border ("Rise")
 //   QSegment QTabBar the fluid pill: slow start, faster in the middle, soft landing
 //   QFloatingTabBar the tab bar floating over the page (qTabBarSpace: the room to leave)
@@ -62,6 +63,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withSequence,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -294,6 +296,52 @@ export function QCard({
     <QPressable onPress={onPress} onPressedChange={setDown} squash={[0.98, 0.98]} style={box}>
       {body}
     </QPressable>
+  );
+}
+
+/* ---------------------------------------------------------------- Halo */
+const HALO_REST = 0.3;
+/** "#rrggbb" -> "rgba(r, g, b, a)". */
+function hexAlpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+/** The Halo: wrap a card whose task can be completed (all the sets of an exercise, every item
+ *  of a list). When `on` turns true an accent glow breathes in behind it (dur-slow, ease-soft),
+ *  then settles into a faint steady halo (dur-gentle, ease-fluid); when it turns false the glow
+ *  fades out (dur-base). Mounted already on, it shows the settled halo with no breath; with
+ *  reduced motion it just switches. radius: the card's corner radius. */
+export function QHalo({ on, radius = R.lg, children, style }: {
+  on: boolean;
+  radius?: number;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { c, reduce } = useQ();
+  const glow = useSharedValue(on ? HALO_REST : 0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!on) glow.value = reduce ? 0 : withTiming(0, { duration: D.base, easing: qEase.fluid });
+    else if (reduce) glow.value = HALO_REST;
+    else glow.value = withSequence(
+      withTiming(1, { duration: D.slow, easing: qEase.soft }),
+      withTiming(HALO_REST, { duration: D.gentle, easing: qEase.fluid }),
+    );
+  }, [on, reduce, glow]);
+  const a = useAnimatedStyle(() => ({ opacity: glow.value }));
+  return (
+    <View style={style}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius, backgroundColor: c.surface },
+          { boxShadow: `0 0 32px 6px ${hexAlpha(c.accent, 0.55)}` } as ViewStyle,
+          a,
+        ]}
+      />
+      {children}
+    </View>
   );
 }
 

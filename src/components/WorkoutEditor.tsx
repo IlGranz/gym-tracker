@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
 import {
@@ -22,7 +21,7 @@ import { C, clay, R, S } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QDeleteButton, QPressable, QSheet, qEase, qFont, qText, qTokens } from '../ui/quiete/quiete_native';
+import { QButton, QCard, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText } from '../ui/quiete/quiete_native';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {
@@ -148,7 +147,6 @@ function ExerciseCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const allDone = sets.length > 0 && sets.every((s) => s.done);
-  const glow = useDoneGlow(allDone);
 
   const remove = () => {
     setMenuOpen(false);
@@ -162,8 +160,7 @@ function ExerciseCard({
   };
 
   return (
-    <View>
-      <Animated.View pointerEvents="none" style={[styles.doneGlow, glow]} />
+    <QHalo on={allDone}>
       <QCard>
         <View style={styles.cardHeader}>
           <View style={{ flex: 1 }}>
@@ -254,43 +251,9 @@ function ExerciseCard({
           />
         </View>
       </QCard>
-    </View>
+    </QHalo>
   );
 }
-
-const D = qTokens.duration;
-
-/**
- * Halo behind an exercise card whose sets are all done. When the last set gets
- * checked it breathes in once, then settles into a faint steady glow; it fades
- * out when a set is unchecked. A card that is already done when it mounts
- * shows the settled glow straight away.
- */
-function useDoneGlow(allDone: boolean) {
-  const reduce = useReducedMotion();
-  const glow = useSharedValue(allDone ? GLOW_REST : 0);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (!allDone) {
-      glow.value = reduce ? 0 : withTiming(0, { duration: D.base, easing: qEase.fluid });
-    } else if (reduce) {
-      glow.value = GLOW_REST;
-    } else {
-      glow.value = withSequence(
-        withTiming(1, { duration: D.slow, easing: qEase.soft }),
-        withTiming(GLOW_REST, { duration: D.gentle, easing: qEase.fluid }),
-      );
-    }
-  }, [allDone, reduce, glow]);
-  return useAnimatedStyle(() => ({ opacity: glow.value }));
-}
-
-/** Opacity of the steady glow left after the breath. */
-const GLOW_REST = 0.3;
 
 function SetRowView({
   set,
@@ -441,17 +404,6 @@ const styles = StyleSheet.create({
   colText: { ...qText.label, fontSize: 11, letterSpacing: 0.2, color: C.inkMuted, textAlign: 'center' },
   setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: S[1], gap: 6, borderRadius: R.md },
   setRowDone: { backgroundColor: C.accentSoft },
-  // Accent halo drawn by a layer the size of the card, behind it.
-  doneGlow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: R.lg,
-    backgroundColor: C.surface,
-    boxShadow: '0 0 32px 6px rgba(242, 207, 60, 0.55)',
-  },
   // Square the corners that touch a neighbouring done row.
   joinTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   joinBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },

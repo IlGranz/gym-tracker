@@ -18,6 +18,7 @@ This work was done without the owner at the PC, so every choice below was made a
   - `QLoadingButton` for saves: "Salva misure" and "Sincronizza ora" (errors appear in its status line).
   - `QBreathe` replaces the spinner while "Prova" / "Reinvia tutto" run.
   - `QSheet` for the exercise "⋯" menu in a workout (move up/down, rest ±15 s, remove).
+  - `QHalo` behind an exercise card in a workout once all its sets are done: the accent glow breathes in once, then stays faint; it fades if a set is unchecked.
   - `QField` for the text fields (settings, measurements, routine name, searches), `QSwitch` for both switches, `QChip` for the chart field picker in Misure, `QCard` for cards, `QButton` (through the existing `Button` in `src/components/ui.tsx`), `QToast` for the success messages in Altro, `QPressable` for small round buttons.
   - Lists enter with the Breath (`FadeInDown` with Quiete timing, `breath()` in `ui.tsx`).
 - **Text**: all text uses `qText` (Manrope) and `qFont`; important numbers use `numberMd` with tabular figures.
@@ -42,7 +43,7 @@ This work was done without the owner at the PC, so every choice below was made a
 
 ## Fixes to the Quiete file
 
-None left: `src/ui/quiete/quiete_native.tsx` is again an unchanged copy of `D:\Quiete\design-system\assets\Code\quiete_native.tsx` (Quiete commit ab91fb2, which adds `QFloatingTabBar` and `qTabBarSpace`). The changes first made here (label shrink, `iconOnly`, Fluid blur) were ported to Quiete, together with a stronger tab bar blur, the Melt edges no longer cut and a real blur behind the finish wave on Android.
+None left: `src/ui/quiete/quiete_native.tsx` is again an unchanged copy of `D:\Quiete\design-system\assets\Code\quiete_native.tsx` (Quiete commit 3dde1ea, which adds `QHalo`; ab91fb2 before it added `QFloatingTabBar` and `qTabBarSpace`). The changes first made here (label shrink, `iconOnly`, Fluid blur) were ported to Quiete, together with a stronger tab bar blur, the Melt edges no longer cut and a real blur behind the finish wave on Android.
 
 ## Web preview
 
