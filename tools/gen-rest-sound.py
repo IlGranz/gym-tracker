@@ -1,9 +1,8 @@
-"""Generates assets/sounds/rest_done.wav, the "rest finished" sound.
+"""Generates the "rest finished" sound played by modules/rest-sound.
 
 Two short, dry bubble-like pops, the second an octave and a sixth higher.
 Run: python tools/gen-rest-sound.py  (needs numpy). After changing the sound,
-also rename CHANNEL_ID in src/lib/timer.ts: Android never updates the sound
-of an existing notification channel.
+rebuild the APK: the file is an Android raw resource of that module.
 """
 import wave
 from pathlib import Path
@@ -11,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 SR = 44100
-OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds" / "rest_done.wav"
+OUT = Path(__file__).resolve().parent.parent / "modules" / "rest-sound" / "android" / "src" / "main" / "res" / "raw" / "rest_done.wav"
 
 
 def pop(f, sec=0.18, decay=0.045, glide=1.15):

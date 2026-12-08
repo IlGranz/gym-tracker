@@ -42,3 +42,6 @@ yarn-error.*
 
 # Skia web runtime, copied by `npx setup-skia-web public`
 /public/canvaskit.wasm
+
+# Gradle output of local Expo modules
+modules/*/android/build/

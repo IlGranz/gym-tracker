@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Woken by AlarmManager when the rest ends; plays the sound. -->
+    <receiver
+      android:name="expo.modules.restsound.RestSoundReceiver"
+      android:exported="false" />
+  </application>
+</manifest>
