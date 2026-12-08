@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
 import { LineChart } from '../../components/LineChart';
 import { Card, Muted, SectionTitle } from '../../components/ui';
@@ -9,7 +10,7 @@ import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S } from '../../lib/theme';
-import { QChip, QField, QLoadingButton, qText } from '../../ui/quiete/quiete_native';
+import { QChip, QField, QLoadingButton, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 import type { Measurement, MeasurementField } from '../../lib/types';
 
 type Draft = Record<MeasurementField, string>;
@@ -26,6 +27,7 @@ function keyToTs(key: string): number {
 }
 
 export default function MeasurementsScreen() {
+  const insets = useSafeAreaInsets();
   const [date, setDate] = useState(() => dateKey(Date.now()));
   const [draft, setDraft] = useState(() => draftFor(dateKey(Date.now())));
   // True once the user types in the form: a sync must not overwrite it.
@@ -113,7 +115,7 @@ export default function MeasurementsScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]} keyboardShouldPersistTaps="handled">
         <Card>
           <View style={styles.dateRow}>
             <Pressable onPress={() => changeDay(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Giorno precedente">

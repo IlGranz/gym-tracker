@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
 import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
@@ -8,9 +9,10 @@ import { fmtAgo, fmtDuration } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, routineItems, startWorkout } from '../../lib/repo';
 import { C, routineColor, S } from '../../lib/theme';
 import { useNow } from '../../lib/timer';
-import { qText } from '../../ui/quiete/quiete_native';
+import { qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   // Re-read data whenever the tab comes back into focus.
   const [version, setVersion] = useState(0);
   useFocusEffect(useCallback(() => setVersion((v) => v + 1), []));
@@ -37,7 +39,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}>
       {active && (
         <Card tint="accent" onPress={() => router.push('/allenamento')}>
           <Text style={styles.activeLabel}>IN CORSO</Text>

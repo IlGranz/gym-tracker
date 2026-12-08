@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Calendar } from '../../components/Calendar';
 import { breath, Card, Muted, SectionTitle } from '../../components/ui';
@@ -8,9 +9,10 @@ import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
 import { C, clay, R, routineColor, S } from '../../lib/theme';
-import { qText } from '../../ui/quiete/quiete_native';
+import { qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 
 export default function HistoryScreen() {
+  const insets = useSafeAreaInsets();
   const [workouts, setWorkouts] = useState(listWorkoutSummaries);
   useFocusEffect(useCallback(() => setWorkouts(listWorkoutSummaries()), []));
 
@@ -41,7 +43,7 @@ export default function HistoryScreen() {
   const monthName = MONTHS[month.getMonth()];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}>
       <Card>
         <Calendar month={month} dots={dots} selected={selected} onSelect={setSelected} onMonthChange={changeMonth} />
       </Card>

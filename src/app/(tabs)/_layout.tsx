@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { ComponentProps } from 'react';
-import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, S } from '../../lib/theme';
-import { QTabBar, qFont, type QTabItem } from '../../ui/quiete/quiete_native';
+import { C } from '../../lib/theme';
+import { QFloatingTabBar, qFont, type QTabItem } from '../../ui/quiete/quiete_native';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -17,7 +16,8 @@ const ICONS: Record<string, IconName> = {
   altro: 'settings-outline',
 };
 
-/** The Quiete fluid tab bar, detached from the edges above the safe area. */
+/** The Quiete fluid tab bar, floating over the page: the screens scroll behind and around the
+ *  oval, and leave qTabBarSpace() at their bottom so their last row clears it. */
 function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const items: QTabItem[] = state.routes.map((route) => ({
@@ -25,18 +25,17 @@ function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabB
     icon: (color, size) => <Ionicons name={ICONS[route.name] ?? 'ellipse-outline'} color={color} size={size} />,
   }));
   return (
-    <View style={{ backgroundColor: C.bg, paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: insets.bottom + S[2] }}>
-      <QTabBar
-        iconOnly
-        items={items}
-        index={state.index}
-        onChange={(i) => {
-          const route = state.routes[i];
-          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!event.defaultPrevented) navigateToTab(route.key);
-        }}
-      />
-    </View>
+    <QFloatingTabBar
+      iconOnly
+      bottomInset={insets.bottom}
+      items={items}
+      index={state.index}
+      onChange={(i) => {
+        const route = state.routes[i];
+        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (!event.defaultPrevented) navigateToTab(route.key);
+      }}
+    />
   );
 }
 

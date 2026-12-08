@@ -6,6 +6,7 @@
 //   QButton QCard QChip QSwitch QToast    the base components
 //   QField          floating label that rises letter by letter and cuts the border ("Rise")
 //   QSegment QTabBar the fluid pill: slow start, faster in the middle, soft landing
+//   QFloatingTabBar the tab bar floating over the page (qTabBarSpace: the room to leave)
 //   QLoadingButton  the Morph: label -> Breathe cloud -> check or alert -> back
 //   QDeleteButton   the Melt: confirm without a dialog, a close dot melts out of the pill
 //   QSheet          bottom sheet: rises softly, 1:1 drag, closes past 100px, swipeable pages
@@ -711,6 +712,25 @@ export function QSegment({ labels, index = 0, onChange, soft }: { labels: string
 }
 
 export type QTabItem = { label: string; icon: (color: string, size: number) => React.ReactNode };
+const TAB_BAR_HEIGHT = 2 * S[2] + 52; // track padding + cell
+
+/** The room a QFloatingTabBar takes at the bottom of the screen. Add it to the bottom padding
+ *  of every scrolling screen under the bar, so the last row can scroll clear of it. */
+export function qTabBarSpace(bottomInset = 0) {
+  return bottomInset + S[2] + TAB_BAR_HEIGHT + S[4];
+}
+
+/** The tab bar floating over the page: only the oval and its shadow, nothing behind them, so the
+ *  page scrolls under the bar and shows all around it. Render it last, over the screens (as the
+ *  custom tabBar of expo-router Tabs it floats on its own). bottomInset: the safe area bottom. */
+export function QFloatingTabBar({ bottomInset = 0, ...props }: React.ComponentProps<typeof QTabBar> & { bottomInset?: number }) {
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: S[4], paddingBottom: bottomInset + S[2] }}>
+      <QTabBar {...props} />
+    </View>
+  );
+}
+
 /** Bottom navigation: 3 to 5 items, a 22px icon and a one-word label each. With iconOnly the
  *  labels are hidden (24px icons) and stay as accessibility labels. */
 export function QTabBar({ items, index = 0, onChange, style, iconOnly }: { items: QTabItem[]; index?: number; onChange?: (i: number) => void; style?: StyleProp<ViewStyle>; iconOnly?: boolean }) {

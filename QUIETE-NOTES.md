@@ -12,7 +12,7 @@ This work was done without the owner at the PC, so every choice below was made a
 - **Theme**: `src/lib/theme.ts` now reads every color from the Quiete tokens (`C = qTokens.themes.gymYellow`), plus `S` (spacing), `R` (radii) and `clay` (the clay shadows as `boxShadow`). The old hand-made palette is gone.
 - **`app.json`**: `backgroundColor` and the adaptive icon background are `#0c0c0d`; the notification color is the accent `#f2cf3c`.
 - **Components used**:
-  - `QTabBar` replaces the bottom tab bar, with the same Ionicons outline icons and no labels (custom `tabBar` in `src/app/(tabs)/_layout.tsx`).
+  - `QFloatingTabBar` replaces the bottom tab bar, with the same Ionicons outline icons and no labels (custom `tabBar` in `src/app/(tabs)/_layout.tsx`). It floats over the page with no strip behind the oval, so the content scrolls behind and around it; each tab screen ends its scroll content with `qTabBarSpace(insets.bottom)`, and the Altro toast sits just above the bar.
   - `QFinishWave` on finishing a workout: after confirming "Termina", the wave rolls out from the button that ended the workout ("Fine" in the header, or "Termina allenamento" at the bottom once every set is done) and shows a short summary (name, duration, sets, volume) with a "Fatto" button that opens the workout summary, as before.
   - `QDeleteButton` (the Melt) for definitive deletions: "Scarta allenamento", "Elimina allenamento", "Elimina scheda", and "Rimuovi" an exercise from a workout.
   - `QLoadingButton` for saves: "Salva misure" and "Sincronizza ora" (errors appear in its status line).
@@ -42,7 +42,7 @@ This work was done without the owner at the PC, so every choice below was made a
 
 ## Fixes to the Quiete file
 
-None left: `src/ui/quiete/quiete_native.tsx` is again an unchanged copy of `D:\Quiete\design-system\assets\Code\quiete_native.tsx` (Quiete commit 152f4c3). The changes first made here (label shrink, `iconOnly`, Fluid blur) were ported to Quiete, together with a stronger tab bar blur, the Melt edges no longer cut and a real blur behind the finish wave on Android.
+None left: `src/ui/quiete/quiete_native.tsx` is again an unchanged copy of `D:\Quiete\design-system\assets\Code\quiete_native.tsx` (Quiete commit ab91fb2, which adds `QFloatingTabBar` and `qTabBarSpace`). The changes first made here (label shrink, `iconOnly`, Fluid blur) were ported to Quiete, together with a stronger tab bar blur, the Melt edges no longer cut and a real blur behind the finish wave on Android.
 
 ## Web preview
 

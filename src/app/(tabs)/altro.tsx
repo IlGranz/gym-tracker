@@ -4,6 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtRest, fmtShortDate, fmtTime } from '../../lib/format';
@@ -27,9 +28,10 @@ import {
   workoutRows,
 } from '../../lib/sheets';
 import { C, R, S } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSwitch, qText, QToast } from '../../ui/quiete/quiete_native';
+import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast } from '../../ui/quiete/quiete_native';
 
 export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
   const [url, setUrl] = useState(() => getSetting(SETTING_URL) ?? '');
   const [measureUrl, setMeasureUrl] = useState(() => getSetting(SETTING_MEASURE_URL) ?? '');
   const [secret, setSecret] = useState(() => getSetting(SETTING_SECRET) ?? '');
@@ -127,7 +129,7 @@ export default function SettingsScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]} keyboardShouldPersistTaps="handled">
         <SectionTitle>Google Fogli</SectionTitle>
         <Card style={{ gap: S[3] }}>
           <QField
@@ -297,7 +299,7 @@ export default function SettingsScreen() {
         </View>
         <Button title="Importa allenamenti (file JSON)" small block variant="ghost" style={{ marginTop: S[3] }} onPress={pickImport} />
       </ScrollView>
-      <View style={styles.toast} pointerEvents="box-none">
+      <View style={[styles.toast, { bottom: qTabBarSpace(insets.bottom) - S[2] }]} pointerEvents="box-none">
         <QToast message={toast} onHide={() => setToast(null)} />
       </View>
     </KeyboardAvoidingView>
@@ -322,5 +324,6 @@ const styles = StyleSheet.create({
   restValue: { ...qText.headline, color: C.ink, minWidth: 88, textAlign: 'center' },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S[3], minHeight: 44 },
   exerciseName: { ...qText.body, color: C.ink, flex: 1 },
-  toast: { position: 'absolute', left: S[4], right: S[4], bottom: S[4] },
+  // bottom is set inline: just above the floating tab bar.
+  toast: { position: 'absolute', left: S[4], right: S[4] },
 });

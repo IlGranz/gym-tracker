@@ -1,13 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Placeholder } from '../../components/ui';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
 import { C, S } from '../../lib/theme';
-import { QCard, QField, qText } from '../../ui/quiete/quiete_native';
+import { QCard, QField, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
 
 export default function RecordsScreen() {
+  const insets = useSafeAreaInsets();
   const [list, setList] = useState(exerciseOverviews);
   useFocusEffect(useCallback(() => setList(exerciseOverviews()), []));
   const [query, setQuery] = useState('');
@@ -23,7 +25,7 @@ export default function RecordsScreen() {
     <FlatList
       data={shown}
       keyExtractor={(e) => String(e.exercise_id)}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <QField label="Cerca esercizio" value={query} onChangeText={setQuery} style={styles.search} autoCorrect={false} />
