@@ -42,13 +42,7 @@ This work was done without the owner at the PC, so every choice below was made a
 
 ## Fixes to the Quiete file
 
-`src/ui/quiete/quiete_native.tsx`, each marked with a `gym-tracker` comment:
-
-- `QTabBar` label: `adjustsFontSizeToFit minimumFontScale={0.75}` and 2 px side padding, so a long one-word label shrinks instead of overflowing (unused now that the labels are hidden).
-- `QTabBar` `iconOnly` prop: hides the labels and draws the icons at 24 px.
-- Fluid move (`QTabBar` / `QSegment`): the pill blurs up to 5 px on the way and the colored copy of the cells up to 3 px, like the web version. It uses the `filter` style, which blurs on the web and on Android 12+ and is ignored elsewhere.
-
-Worth porting back to `D:\Quiete`.
+None left: `src/ui/quiete/quiete_native.tsx` is again an unchanged copy of `D:\Quiete\design-system\assets\Code\quiete_native.tsx` (Quiete commit 152f4c3). The changes first made here (label shrink, `iconOnly`, Fluid blur) were ported to Quiete, together with a stronger tab bar blur, the Melt edges no longer cut and a real blur behind the finish wave on Android.
 
 ## Web preview
 
