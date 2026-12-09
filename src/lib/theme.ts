@@ -1,4 +1,4 @@
-import { qTokens, type QThemeName } from '../ui/quiete/quiete_native';
+import { qTokens, type QThemeName } from 'quiete';
 
 /** The app's one Quiete theme. It never changes at runtime. */
 export const APP_THEME: QThemeName = 'gymYellow';

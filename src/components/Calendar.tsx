@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dateKey, MONTHS } from '../lib/format';
 import { C, clay, S } from '../lib/theme';
-import { qFont, qText } from '../ui/quiete/quiete_native';
+import { qFont, qText } from 'quiete';
 
 const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 

@@ -18,7 +18,7 @@ import {
   updateRoutineItem,
 } from '../../lib/repo';
 import { C, clay, R, S } from '../../lib/theme';
-import { QCard, QDeleteButton, QField, QPressable, qFont, qText } from '../../ui/quiete/quiete_native';
+import { QCard, QDeleteButton, QField, QPressable, qFont, qText } from 'quiete';
 import type { RoutineItem } from '../../lib/types';
 
 const REST_STEP = 15;

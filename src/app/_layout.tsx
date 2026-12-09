@@ -9,7 +9,7 @@ import { syncInBackground } from '../lib/sheets';
 import { APP_THEME, C } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
 import { startWorkoutNotification } from '../lib/workoutLive';
-import { QuieteProvider, qFont, quieteFonts } from '../ui/quiete/quiete_native';
+import { QuieteProvider, qFont, quieteFonts } from 'quiete';
 
 // The database must exist before any screen renders, so this runs at import.
 initDb();

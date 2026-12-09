@@ -28,7 +28,7 @@ import {
   workoutRows,
 } from '../../lib/sheets';
 import { C, R, S } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast } from '../../ui/quiete/quiete_native';
+import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast } from 'quiete';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();

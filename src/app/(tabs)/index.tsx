@@ -9,7 +9,7 @@ import { fmtAgo, fmtDuration } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, routineItems, startWorkout } from '../../lib/repo';
 import { C, clay, routineColor, S } from '../../lib/theme';
 import { useNow } from '../../lib/timer';
-import { QButton, QSheet, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { QButton, QSheet, qTabBarSpace, qText } from 'quiete';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Muted } from '../components/ui';
 import { createRoutine, listRoutines, moveRoutine, routineItems } from '../lib/repo';
 import { C, clay, R, routineColor, S } from '../lib/theme';
-import { QPressable, qText } from '../ui/quiete/quiete_native';
+import { QPressable, qText } from 'quiete';
 
 function load() {
   return listRoutines().map((r) => {

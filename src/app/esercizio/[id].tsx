@@ -7,7 +7,7 @@ import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
 import { getExercise, updateExercise } from '../../lib/repo';
 import { computeRecords, exerciseSessions, exerciseSets, type RecordEntry } from '../../lib/stats';
 import { C, clay, R, S } from '../../lib/theme';
-import { qFont, QSwitch, qText } from '../../ui/quiete/quiete_native';
+import { qFont, QSwitch, qText } from 'quiete';
 
 /** Records, progress chart and full history of one exercise. */
 export default function ExerciseScreen() {

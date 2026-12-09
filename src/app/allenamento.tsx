@@ -28,7 +28,7 @@ import {
   qTokens,
   type QFinishWaveHandle,
   type QViewRef,
-} from '../ui/quiete/quiete_native';
+} from 'quiete';
 
 const KEEP_AWAKE_TAG = 'workout';
 

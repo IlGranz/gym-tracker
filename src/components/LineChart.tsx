@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { fmtNum, fmtShortDate } from '../lib/format';
 import { C, S } from '../lib/theme';
-import { qText } from '../ui/quiete/quiete_native';
+import { qText } from 'quiete';
 
 export type ChartPoint = { x: number; y: number };
 

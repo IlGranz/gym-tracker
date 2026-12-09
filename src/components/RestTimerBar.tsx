@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fmtClock } from '../lib/format';
 import { C, clay, R, S } from '../lib/theme';
 import { adjustRest, stopRest, useNow, useRestTimer } from '../lib/timer';
-import { QButton, qText } from '../ui/quiete/quiete_native';
+import { QButton, qText } from 'quiete';
 
 /** A light tap under the finger for the timer's buttons. */
 const tap = (action: () => void) => () => {

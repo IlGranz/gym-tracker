@@ -4,7 +4,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ensureExercise, listExercises } from '../lib/repo';
 import { C, S } from '../lib/theme';
-import { QButton, QField, qFont, qText } from '../ui/quiete/quiete_native';
+import { QButton, QField, qFont, qText } from 'quiete';
 
 /** Full-screen list to pick an exercise, or create a new one from the search text. */
 export function ExercisePicker({

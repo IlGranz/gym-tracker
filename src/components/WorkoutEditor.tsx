@@ -21,7 +21,7 @@ import { C, clay, R, S } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText } from '../ui/quiete/quiete_native';
+import { QButton, QCard, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText } from 'quiete';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {

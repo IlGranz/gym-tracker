@@ -9,7 +9,7 @@ import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
 import { C, clay, R, routineColor, S } from '../../lib/theme';
-import { qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { qTabBarSpace, qText } from 'quiete';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();

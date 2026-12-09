@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type AlertButton } from 'react-native';
 import { dismissAlert, useCurrentAlert, type PendingAlert } from '../lib/alert';
 import { C, S } from '../lib/theme';
-import { QButton, QSheet, qText, type QButtonVariant } from '../ui/quiete/quiete_native';
+import { QButton, QSheet, qText, type QButtonVariant } from 'quiete';
 
 /** Shows the alerts raised with showAlert() as Quiete sheets, one at a time. */
 export function AlertHost() {

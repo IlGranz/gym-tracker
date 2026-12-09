@@ -10,7 +10,7 @@ import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S } from '../../lib/theme';
-import { QChip, QField, QLoadingButton, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { QChip, QField, QLoadingButton, qTabBarSpace, qText } from 'quiete';
 import type { Measurement, MeasurementField } from '../../lib/types';
 
 type Draft = Record<MeasurementField, string>;

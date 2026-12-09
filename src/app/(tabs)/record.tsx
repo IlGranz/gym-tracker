@@ -6,7 +6,7 @@ import { Placeholder } from '../../components/ui';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
 import { C, S } from '../../lib/theme';
-import { QCard, QField, qTabBarSpace, qText } from '../../ui/quiete/quiete_native';
+import { QCard, QField, qTabBarSpace, qText } from 'quiete';
 
 export default function RecordsScreen() {
   const insets = useSafeAreaInsets();

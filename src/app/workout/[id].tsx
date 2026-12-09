@@ -9,7 +9,7 @@ import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/
 import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S } from '../../lib/theme';
-import { QDeleteButton, qFont, qText } from '../../ui/quiete/quiete_native';
+import { QDeleteButton, qFont, qText } from 'quiete';
 
 /** A finished workout: summary, every set, edit and delete. */
 export default function WorkoutDetailScreen() {

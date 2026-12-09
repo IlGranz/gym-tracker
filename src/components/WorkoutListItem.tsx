@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fmtDuration, fmtShortDate, fmtTime, fmtVolume } from '../lib/format';
 import type { WorkoutSummary } from '../lib/stats';
 import { C, routineColor, S } from '../lib/theme';
-import { QCard, qText } from '../ui/quiete/quiete_native';
+import { QCard, qText } from 'quiete';
 
 /** One finished workout in a list; opens its detail screen. */
 export function WorkoutListItem({ w }: { w: WorkoutSummary }) {

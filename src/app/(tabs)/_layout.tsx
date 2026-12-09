@@ -3,7 +3,7 @@ import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { ComponentProps } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../../lib/theme';
-import { QFloatingTabBar, qFont, type QTabItem } from '../../ui/quiete/quiete_native';
+import { QFloatingTabBar, qFont, type QTabItem } from 'quiete';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 

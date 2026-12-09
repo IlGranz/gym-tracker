@@ -3,7 +3,7 @@ import { ComponentProps, ReactNode } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { FadeInDown } from 'react-native-reanimated';
 import { C, S } from '../lib/theme';
-import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant } from '../ui/quiete/quiete_native';
+import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant } from 'quiete';
 
 /** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
 export const breath = (i: number) =>
