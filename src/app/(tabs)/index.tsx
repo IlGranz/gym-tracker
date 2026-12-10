@@ -8,7 +8,7 @@ import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { fmtAgo } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, nextRoutineId, routineItems, startWorkout } from '../../lib/repo';
-import { C, routineColor, S } from '../../lib/theme';
+import { C, routineColor, S, themed } from '../../lib/theme';
 import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -110,7 +110,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
@@ -123,4 +123,4 @@ const styles = StyleSheet.create({
   // grey cards do not all carry a filled accent button.
   // The full clay shadow: QButton splits it into drop shadow and inset layer.
   start: { marginTop: S[4], backgroundColor: C.accentSoft, boxShadow: C.shadowClaySm },
-});
+}));

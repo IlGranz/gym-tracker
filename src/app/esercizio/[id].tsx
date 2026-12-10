@@ -8,7 +8,7 @@ import { Card, Muted, Placeholder, SectionTitle } from '../../components/ui';
 import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
 import { getExercise, updateExercise } from '../../lib/repo';
 import { computeRecords, exerciseSessions, exerciseSets, type RecordEntry } from '../../lib/stats';
-import { C, clay, clayInset, R, S } from '../../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../../lib/theme';
 import { QClayInset, qFont, QSwitch, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -115,7 +115,7 @@ function RecordTile({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S[4] },
   tile: {
@@ -137,4 +137,4 @@ const styles = StyleSheet.create({
   sessionSets: { ...qText.callout, color: C.inkMuted, marginTop: S[2], fontVariant: ['tabular-nums'] },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
   settingTitle: { ...qText.headline, color: C.ink },
-});
+}));

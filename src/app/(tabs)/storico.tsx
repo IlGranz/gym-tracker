@@ -9,7 +9,7 @@ import { breath, Card, Muted, SectionTitle } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
-import { C, clay, clayInset, R, routineColor, S } from '../../lib/theme';
+import { C, clay, clayInset, R, routineColor, S, themed } from '../../lib/theme';
 import { QClayInset, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -86,10 +86,10 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   stats: { flexDirection: 'row', gap: S[4], marginTop: S[5] },
   stat: { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, paddingVertical: S[3], paddingHorizontal: S[4], ...clay.base },
   statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
-});
+}));

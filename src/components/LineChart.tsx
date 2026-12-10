@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { fmtNum, fmtShortDate } from '../lib/format';
-import { C, S } from '../lib/theme';
+import { C, S, themed } from '../lib/theme';
 import { qText } from 'quiete';
 
 export type ChartPoint = { x: number; y: number };
@@ -79,10 +79,10 @@ export const LineChart = memo(function LineChart({
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center' },
   emptyText: { ...qText.caption, color: C.inkMuted },
   yLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: S[1] },
   xLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: S[1] },
   label: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted, fontVariant: ['tabular-nums'] },
-});
+}));

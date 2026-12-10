@@ -1,7 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { Fragment, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { ActiveWorkoutBar } from '../components/ActiveWorkoutBar';
 import { AppHeader } from '../components/AppHeader';
@@ -9,29 +9,25 @@ import { AlertHost } from '../components/AlertHost';
 import { initDb } from '../lib/db';
 import { useHapticsEnabled } from '../lib/haptics';
 import { syncInBackground } from '../lib/sheets';
-import { APP_THEME, C } from '../lib/theme';
+import { C, useAppTheme } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
 import { startWorkoutNotification } from '../lib/workoutLive';
-import { QuieteProvider, quieteFonts } from 'quiete';
+import { QuieteProvider, quieteFonts, qTokens } from 'quiete';
 
 // The database must exist before any screen renders, so this runs at import.
 initDb();
 
-const theme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    primary: C.accentInk,
-    background: C.bg,
-    card: C.bg,
-    text: C.ink,
-    border: C.line,
-  },
-};
-
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(quieteFonts);
   const haptics = useHapticsEnabled();
+  const themeName = useAppTheme();
+  const navTheme = useMemo(() => {
+    const c = qTokens.themes[themeName];
+    return {
+      ...DarkTheme,
+      colors: { ...DarkTheme.colors, primary: c.accentInk, background: c.bg, card: c.bg, text: c.ink, border: c.line },
+    };
+  }, [themeName]);
 
   useEffect(() => {
     setupNotifications()
@@ -46,8 +42,8 @@ export default function RootLayout() {
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   return (
-    <QuieteProvider theme={APP_THEME} haptics={haptics}>
-      <ThemeProvider value={theme}>
+    <QuieteProvider theme={themeName} haptics={haptics}>
+      <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
         <Stack
           screenOptions={{
@@ -56,6 +52,11 @@ export default function RootLayout() {
             headerTransparent: true,
             contentStyle: { backgroundColor: C.bg },
           }}
+          // A new theme remounts the screens so their styles are read again. The tabs are left
+          // alone: their layout follows the theme itself, and keeps the open tab.
+          screenLayout={({ route, children }) =>
+            route.name === '(tabs)' ? children : <Fragment key={themeName}>{children}</Fragment>
+          }
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="allenamento" options={{ title: 'Allenamento' }} />

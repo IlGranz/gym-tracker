@@ -17,7 +17,7 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
-import { C, clay, clayInset, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
@@ -426,7 +426,7 @@ function SetRowView({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: S[2] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
   exName: { ...qText.headline, color: C.ink, flexShrink: 1 },
@@ -476,4 +476,4 @@ const styles = StyleSheet.create({
   cReps: { width: 50 },
   cRir: { width: 44 },
   cCheck: { width: 40 },
-});
+}));

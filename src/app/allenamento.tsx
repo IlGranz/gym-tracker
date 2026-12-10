@@ -13,7 +13,7 @@ import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
 import { detectPRs, type PRHit } from '../lib/stats';
-import { C, clay, clayInset, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
 import { refreshWorkoutNotification } from '../lib/workoutLive';
 import {
@@ -25,7 +25,6 @@ import {
   QFinishWave,
   QClayInset,
   QTopBarAction,
-  qClay,
   qText,
   qTokens,
   useQ,
@@ -205,7 +204,7 @@ export default function WorkoutScreen() {
             entering={breath(0)}
             exiting={FadeOut.duration(qTokens.duration.base)}
           >
-            <QClayInset shadow={floatClay.inset} radius={R.lg} />
+            <QClayInset shadow={clayInset.raisedFloat} radius={R.lg} />
             <Pressable
               style={styles.prInner}
               onPress={() => {
@@ -239,9 +238,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const floatClay = qClay(`${C.shadowClay}, ${C.shadowFloat}`);
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   stats: { flexDirection: 'row', gap: S[4] },
   stat: {
@@ -265,9 +263,9 @@ const styles = StyleSheet.create({
     right: S[4],
     backgroundColor: C.surfaceRaised,
     borderRadius: R.lg,
-    ...floatClay.outer,
+    ...clay.raisedFloat,
   },
   prInner: { flexDirection: 'row', alignItems: 'center', gap: S[3], padding: S[4] },
   prTitle: { ...qText.headline, color: C.ink },
   prText: { ...qText.callout, color: C.inkMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
-});
+}));

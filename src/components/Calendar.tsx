@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dateKey, MONTHS } from '../lib/format';
-import { C, clay, clayInset, S } from '../lib/theme';
+import { C, clay, clayInset, S, themed } from '../lib/theme';
 import { QClayInset, qFont, qText, useQ } from 'quiete';
 
 const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
@@ -113,7 +113,7 @@ export function Calendar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S[2] },
   title: { ...qText.headline, color: C.ink },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -130,4 +130,4 @@ const styles = StyleSheet.create({
   dayTextSelected: { color: C.accentInk },
   dots: { flexDirection: 'row', gap: 3, marginTop: 3, height: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-});
+}));

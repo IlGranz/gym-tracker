@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
 import { Button, Card, Muted } from '../components/ui';
 import { createRoutine, listRoutines, moveRoutine, routineItems } from '../lib/repo';
-import { C, clay, clayInset, R, routineColor, S } from '../lib/theme';
+import { C, clay, clayInset, R, routineColor, S, themed } from '../lib/theme';
 import { QClayInset, QPressable, qText, useQ } from 'quiete';
 import { useTopBarSpace } from '../components/AppHeader';
 
@@ -82,7 +82,7 @@ function ArrowButton({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6], gap: S[4] },
   item: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
@@ -97,4 +97,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   disabled: { opacity: 0.4 },
-});
+}));

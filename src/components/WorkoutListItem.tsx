@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { fmtDuration, fmtShortDate, fmtTime, fmtVolume } from '../lib/format';
 import type { WorkoutSummary } from '../lib/stats';
-import { C, routineColor, S } from '../lib/theme';
+import { C, routineColor, S, themed } from '../lib/theme';
 import { QCard, qText } from 'quiete';
 
 /** One finished workout in a list; opens its detail screen. */
@@ -26,11 +26,11 @@ export function WorkoutListItem({ w }: { w: WorkoutSummary }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S[2] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], flexShrink: 1 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   name: { ...qText.headline, color: C.ink, flexShrink: 1 },
   date: { ...qText.caption, color: C.inkMuted },
   meta: { ...qText.caption, color: C.inkMuted, marginTop: S[1] },
-});
+}));

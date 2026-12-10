@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactNode } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { FadeInDown } from 'react-native-reanimated';
-import { C, S } from '../lib/theme';
+import { C, S, themed } from '../lib/theme';
 import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
 
 /** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
@@ -102,7 +102,7 @@ export function Placeholder({ title, text }: { title: string; text: string }) {
   );
 }
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => StyleSheet.create({
   sectionTitle: {
     ...qText.label,
     color: C.inkMuted,
@@ -113,4 +113,4 @@ export const styles = StyleSheet.create({
   muted: { ...qText.caption, color: C.inkMuted },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: S[6], gap: S[2], backgroundColor: C.bg },
   placeholderTitle: { ...qText.title2, color: C.ink, textAlign: 'center' },
-});
+}));

@@ -9,7 +9,7 @@ import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
 import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
-import { C, S } from '../../lib/theme';
+import { C, S, themed } from '../../lib/theme';
 import { QDeleteButton, QTopBarAction, qFont, qText, useQ } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -119,7 +119,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4] },
   date: { ...qText.headline, color: C.ink, marginBottom: 2 },
   stats: { flexDirection: 'row', marginTop: S[4] },
@@ -131,4 +131,4 @@ const styles = StyleSheet.create({
   setNum: { ...qText.callout, ...qFont('700'), color: C.inkMuted, width: 26 },
   setText: { ...qText.body, color: C.ink, fontVariant: ['tabular-nums'] },
   delete: { alignItems: 'center', marginTop: S[2] },
-});
+}));

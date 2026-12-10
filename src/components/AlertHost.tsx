@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type AlertButton } from 'react-native';
 import { dismissAlert, useCurrentAlert, type PendingAlert } from '../lib/alert';
-import { C, S } from '../lib/theme';
+import { C, S, themed } from '../lib/theme';
 import { QButton, QSheet, qText, type QButtonVariant } from 'quiete';
 
 /** Shows the alerts raised with showAlert() as Quiete sheets, one at a time. */
@@ -62,10 +62,10 @@ function AlertSheet({ alert }: { alert: PendingAlert }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   sheet: { gap: S[4], paddingBottom: S[2] },
   title: { ...qText.title2, color: C.ink },
   message: { ...qText.body, color: C.inkMuted },
   row: { flexDirection: 'row', gap: S[3], marginTop: S[2] },
   column: { gap: S[3], marginTop: S[2] },
-});
+}));

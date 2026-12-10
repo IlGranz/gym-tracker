@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ensureExercise, listExercises } from '../lib/repo';
-import { C, S } from '../lib/theme';
+import { C, S, themed } from '../lib/theme';
 import { QButton, QField, qFont, qText, useQ } from 'quiete';
 
 /** Full-screen list to pick an exercise, or create a new one from the search text. */
@@ -67,7 +67,7 @@ export function ExercisePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: S[4], paddingVertical: S[3], gap: S[2] },
   row: {
@@ -83,4 +83,4 @@ const styles = StyleSheet.create({
   tag: { ...qText.caption, color: C.inkMuted },
   createRow: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
   create: { ...qText.body, ...qFont('700'), color: C.accentInk },
-});
+}));

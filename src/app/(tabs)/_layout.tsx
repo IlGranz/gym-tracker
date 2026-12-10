@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { ComponentProps } from 'react';
+import { ComponentProps, Fragment } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
-import { C } from '../../lib/theme';
+import { C, useAppTheme } from '../../lib/theme';
 import { QFloatingTabBar, type QTabItem } from 'quiete';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -41,9 +41,15 @@ function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabB
 }
 
 export default function TabsLayout() {
+  const themeName = useAppTheme();
   return (
     <Tabs
       tabBar={(props) => <QuieteTabBar {...props} />}
+      // A new theme remounts the tabs so their styles are read again, all but Altro: the theme
+      // is picked there, and the screen redraws itself without losing its scroll position.
+      screenLayout={({ route, children }) =>
+        route.name === 'altro' ? children : <Fragment key={themeName}>{children}</Fragment>
+      }
       screenOptions={{
         // The same Quiete top bar as the stack screens, without the back circle.
         header: (props) => <AppHeader {...props} />,

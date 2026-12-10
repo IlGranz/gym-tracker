@@ -10,7 +10,7 @@ import { Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/format';
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
-import { C, S } from '../../lib/theme';
+import { C, S, themed } from '../../lib/theme';
 import { QChip, QField, QLoadingButton, qTabBarSpace, qText, useQ } from 'quiete';
 import type { Measurement, MeasurementField } from '../../lib/types';
 import { useTopBarSpace } from '../../components/AppHeader';
@@ -268,7 +268,7 @@ const HistoryItem = memo(function HistoryItem({
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: S[3] },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -281,4 +281,4 @@ const styles = StyleSheet.create({
   histDate: { ...qText.headline, color: C.ink },
   histValues: { ...qText.caption, color: C.inkMuted, marginTop: S[1], fontVariant: ['tabular-nums'] },
   histNotes: { ...qText.caption, color: C.inkMuted, marginTop: S[1], fontStyle: 'italic' },
-});
+}));

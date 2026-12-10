@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QClayInset, QPressable, qTabBarSpace, qText, qTokens } from 'quiete';
 import { fmtClock } from '../lib/format';
 import { activeWorkout } from '../lib/repo';
-import { C, clay, clayInset, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { useNow, useRestTimer } from '../lib/timer';
 import type { Workout } from '../lib/types';
 import { breath } from './ui';
@@ -98,7 +98,7 @@ function useKeyboardShown(): boolean {
   return shown;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: S[4], right: S[4] },
   bar: {
     height: BAR_HEIGHT,
@@ -124,4 +124,4 @@ const styles = StyleSheet.create({
   name: { ...qText.headline, color: C.ink },
   sub: { ...qText.caption, color: C.inkMuted, fontVariant: ['tabular-nums'] },
   subRest: { color: C.accentInk },
-});
+}));

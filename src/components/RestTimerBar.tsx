@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { fmtClock } from '../lib/format';
-import { C, clay, clayInset, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { adjustRest, stopRest, useNow, useRestTimer } from '../lib/timer';
 import { QButton, QClayInset, qText } from 'quiete';
 
@@ -56,7 +56,7 @@ export function RestTimerBar() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: {
     marginHorizontal: S[4],
     marginBottom: S[2],
@@ -76,4 +76,4 @@ const styles = StyleSheet.create({
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 36 },
   doneText: { ...qText.headline, color: C.success },
   label: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
-});
+}));

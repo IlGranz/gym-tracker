@@ -18,7 +18,7 @@ import {
   routineItems,
   updateRoutineItem,
 } from '../../lib/repo';
-import { C, clay, clayInset, R, S } from '../../lib/theme';
+import { C, clay, clayInset, R, S, themed } from '../../lib/theme';
 import { QClayInset, QCard, QDeleteButton, QField, QPressable, qFont, qText } from 'quiete';
 import type { RoutineItem } from '../../lib/types';
 import { useTopBarSpace } from '../../components/AppHeader';
@@ -222,7 +222,7 @@ function SmallBtn({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4] },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: S[3] },
   exName: { ...qText.headline, flex: 1, color: C.ink },
@@ -254,4 +254,4 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.4 },
   delete: { alignItems: 'center', gap: S[3], marginTop: S[5] },
-});
+}));

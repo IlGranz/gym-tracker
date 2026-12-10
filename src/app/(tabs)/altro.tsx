@@ -29,14 +29,16 @@ import {
   WORKOUT_HEADER,
   workoutRows,
 } from '../../lib/sheets';
-import { C, R, S } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast, useQ } from 'quiete';
+import { APP_THEMES, C, R, S, setAppTheme, themed, useAppTheme } from '../../lib/theme';
+import { QBreathe, QField, QLoadingButton, QSegment, QSwitch, qTabBarSpace, qText, QToast, useQ } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
   const hapticsOn = useHapticsEnabled();
+  // Also redraws this screen with the new colors when the theme changes.
+  const themeName = useAppTheme();
   const { haptic } = useQ();
   const barSpace = useActiveBarSpace();
   const [url, setUrl] = useState(() => getSetting(SETTING_URL) ?? '');
@@ -275,6 +277,19 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
+        <SectionTitle>Aspetto</SectionTitle>
+        <Card style={{ gap: S[3] }}>
+          <View>
+            <Text style={styles.switchTitle}>Tema</Text>
+            <Muted>Il colore di pulsanti, grafici e dettagli</Muted>
+          </View>
+          <QSegment
+            labels={APP_THEMES.map((t) => t.label)}
+            index={APP_THEMES.findIndex((t) => t.name === themeName)}
+            onChange={(i) => setAppTheme(APP_THEMES[i].name)}
+          />
+        </Card>
+
         <SectionTitle>Esercizi</SectionTitle>
         <Card style={{ gap: S[4] }}>
           <QField label="Nuovo esercizio" hint="es. Panca inclinata" value={newName} onChangeText={setNewName} />
@@ -332,7 +347,7 @@ function readStatus(): string {
   return pending > 0 ? `${lastText} Da inviare: ${pending}.` : `${lastText} Tutto inviato.`;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[7] },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: S[4] },
   busy: { alignItems: 'center', borderRadius: R.lg },
@@ -343,4 +358,4 @@ const styles = StyleSheet.create({
   exerciseName: { ...qText.body, color: C.ink, flex: 1 },
   // bottom is set inline: just above the floating tab bar.
   toast: { position: 'absolute', left: S[4], right: S[4] },
-});
+}));

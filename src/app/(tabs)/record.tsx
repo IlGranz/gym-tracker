@@ -6,7 +6,7 @@ import { Placeholder } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
-import { C, S } from '../../lib/theme';
+import { C, S, themed } from '../../lib/theme';
 import { QCard, QField, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -73,7 +73,7 @@ function Big({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   search: { marginBottom: S[5] },
   row: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
@@ -82,4 +82,4 @@ const styles = StyleSheet.create({
   values: { flexDirection: 'row', gap: S[4] },
   bigValue: { ...qText.numberMd, color: C.accentInk, fontVariant: ['tabular-nums'] },
   bigLabel: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted },
-});
+}));
