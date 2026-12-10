@@ -3,13 +3,16 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { ActiveWorkoutBar } from '../components/ActiveWorkoutBar';
+import { AppHeader } from '../components/AppHeader';
 import { AlertHost } from '../components/AlertHost';
 import { initDb } from '../lib/db';
+import { useHapticsEnabled } from '../lib/haptics';
 import { syncInBackground } from '../lib/sheets';
 import { APP_THEME, C } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
 import { startWorkoutNotification } from '../lib/workoutLive';
-import { QuieteProvider, qFont, quieteFonts } from 'quiete';
+import { QuieteProvider, quieteFonts } from 'quiete';
 
 // The database must exist before any screen renders, so this runs at import.
 initDb();
@@ -28,6 +31,7 @@ const theme = {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(quieteFonts);
+  const haptics = useHapticsEnabled();
 
   useEffect(() => {
     setupNotifications()
@@ -42,15 +46,14 @@ export default function RootLayout() {
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   return (
-    <QuieteProvider theme={APP_THEME}>
+    <QuieteProvider theme={APP_THEME} haptics={haptics}>
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: C.bg },
-            headerShadowVisible: false,
-            headerTintColor: C.ink,
-            headerTitleStyle: { ...qFont('700'), fontSize: 17 },
+            // The Quiete top bar on every screen (the tabs set the same one).
+            header: (props) => <AppHeader {...props} />,
+            headerTransparent: true,
             contentStyle: { backgroundColor: C.bg },
           }}
         >
@@ -61,6 +64,8 @@ export default function RootLayout() {
           <Stack.Screen name="schede" options={{ title: 'Schede' }} />
           <Stack.Screen name="scheda/[id]" options={{ title: 'Scheda' }} />
         </Stack>
+        {/* The workout in progress, on every screen but its own. */}
+        <ActiveWorkoutBar />
         {/* Draws showAlert() dialogs as Quiete sheets. */}
         <AlertHost />
       </ThemeProvider>

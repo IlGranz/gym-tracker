@@ -63,6 +63,8 @@ export type SetRow = {
   rir: number | null;
   done: number;
   done_at: number | null;
+  /** 1 for a warm-up set: shown in the workout, left out of the sheet, stats, records and hints. */
+  warmup: number;
 };
 
 export type Measurement = {

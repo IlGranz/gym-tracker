@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { fmtNum, fmtShortDate } from '../lib/format';
@@ -7,8 +7,9 @@ import { qText } from 'quiete';
 
 export type ChartPoint = { x: number; y: number };
 
-/** Minimal line chart: points spaced by time, min/max labels on the y axis. */
-export function LineChart({
+/** Minimal line chart: points spaced by time, min/max labels on the y axis.
+ *  Memoized: pass a memoized `points` array so a parent re-render does not redraw it. */
+export const LineChart = memo(function LineChart({
   points,
   height = 160,
   unit = '',
@@ -76,7 +77,7 @@ export function LineChart({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center' },

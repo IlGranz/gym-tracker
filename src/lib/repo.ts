@@ -158,6 +158,22 @@ export function lastWorkoutByRoutine(): Map<number, number> {
 }
 
 /**
+ * The routine to do next: the one after the routine of the latest finished workout, in
+ * routine order, back to the first after the last. Free workouts are skipped; with no
+ * routine workout yet it is the first routine. null when there are no routines.
+ */
+export function nextRoutineId(): number | null {
+  const routines = listRoutines();
+  if (routines.length === 0) return null;
+  const last = db.getFirstSync<{ routine_id: number }>(
+    `SELECT routine_id FROM workouts
+     WHERE routine_id IS NOT NULL AND ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1`,
+  );
+  const i = last ? routines.findIndex((r) => r.id === last.routine_id) : -1;
+  return routines[(i + 1) % routines.length].id;
+}
+
+/**
  * Starts a workout, copying the routine's exercises and creating empty sets.
  * Pass null for a free workout with no exercises yet.
  */
@@ -297,6 +313,15 @@ export function addSet(itemId: number) {
   if (wid) markUnsynced(wid);
 }
 
+/** Adds a warm-up set after the exercise's other warm-ups, before its working sets. */
+export function addWarmupSet(itemId: number) {
+  db.withTransactionSync(() => {
+    const idx = db.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM sets WHERE item_id = ? AND warmup = 1', itemId)!.n;
+    db.runSync('UPDATE sets SET idx = idx + 1 WHERE item_id = ? AND idx >= ?', itemId, idx);
+    db.runSync('INSERT INTO sets (item_id, idx, warmup) VALUES (?, ?, 1)', itemId, idx);
+  });
+}
+
 /** Deletes a set and renumbers the remaining sets of the same exercise. */
 export function removeSet(setId: number) {
   const row = db.getFirstSync<{ item_id: number }>('SELECT item_id FROM sets WHERE id = ?', setId);
@@ -329,13 +354,13 @@ export function previousSets(exerciseId: number, excludeWorkoutId: number): SetR
   const last = db.getFirstSync<{ id: number }>(
     `SELECT wi.id FROM workout_items wi JOIN workouts w ON w.id = wi.workout_id
      WHERE wi.exercise_id = ? AND w.id != ? AND w.ended_at IS NOT NULL
-       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1)
+       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1 AND s.warmup = 0)
      ORDER BY w.started_at DESC LIMIT 1`,
     exerciseId,
     excludeWorkoutId,
   );
   if (!last) return [];
-  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 ORDER BY idx', last.id);
+  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = 0 ORDER BY idx', last.id);
 }
 
 // ---------------------------------------------------------------------------

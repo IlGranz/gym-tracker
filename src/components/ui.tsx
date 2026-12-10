@@ -3,7 +3,7 @@ import { ComponentProps, ReactNode } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { FadeInDown } from 'react-native-reanimated';
 import { C, S } from '../lib/theme';
-import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant } from 'quiete';
+import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
 
 /** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
 export const breath = (i: number) =>
@@ -35,6 +35,7 @@ export function Button({
   icon,
   style,
   disabled,
+  haptic,
 }: {
   title: string;
   onPress: () => void;
@@ -45,6 +46,8 @@ export function Button({
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  /** Quiete haptic; by default medium for primary and danger, light for the others. */
+  haptic?: QHaptic | null;
 }) {
   return (
     <View style={style}>
@@ -55,6 +58,7 @@ export function Button({
         small={small}
         block={block ?? !small}
         disabled={disabled}
+        haptic={haptic}
         icon={icon ? (color) => <Ionicons name={icon} color={color} size={20} /> : undefined}
       />
     </View>

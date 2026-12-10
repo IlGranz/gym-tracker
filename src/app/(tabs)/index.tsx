@@ -5,14 +5,17 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
-import { fmtAgo, fmtDuration } from '../../lib/format';
-import { activeWorkout, lastWorkoutByRoutine, listRoutines, routineItems, startWorkout } from '../../lib/repo';
-import { C, clay, routineColor, S } from '../../lib/theme';
-import { useNow } from '../../lib/timer';
-import { QButton, QSheet, qTabBarSpace, qText } from 'quiete';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
+import { fmtAgo } from '../../lib/format';
+import { activeWorkout, lastWorkoutByRoutine, listRoutines, nextRoutineId, routineItems, startWorkout } from '../../lib/repo';
+import { C, routineColor, S } from '../../lib/theme';
+import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const barSpace = useActiveBarSpace();
   // Re-read data whenever the tab comes back into focus.
   const [version, setVersion] = useState(0);
   const [busyOpen, setBusyOpen] = useState(false);
@@ -24,7 +27,8 @@ export default function HomeScreen() {
     return { ...r, items, sets: items.reduce((s, i) => s + i.sets, 0) };
   });
   const lastDone = lastWorkoutByRoutine();
-  const now = useNow(30000, active != null);
+  // The routine after the last one done gets a faint halo: it is the one to do today.
+  const nextId = nextRoutineId();
   void version;
 
   const start = (routineId: number | null) => {
@@ -37,21 +41,14 @@ export default function HomeScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}>
-      {active && (
-        <Card tint="accent" onPress={() => router.push('/allenamento')}>
-          <Text style={styles.activeLabel}>IN CORSO</Text>
-          <Text style={styles.activeName}>{active.name}</Text>
-          <Muted>{fmtDuration(now - active.started_at)} · tocca per riprendere</Muted>
-        </Card>
-      )}
-
+    <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}>
       <SectionTitle>Le tue schede</SectionTitle>
       <View style={{ gap: S[4] }}>
         {routines.map((r, i) => {
           const last = lastDone.get(r.id);
           return (
             <Animated.View key={r.id} entering={breath(i)}>
+              <QHalo on={r.id === nextId}>
               <Card>
                 <View style={styles.nameRow}>
                   <View style={[styles.dot, { backgroundColor: routineColor(r.position) }]} />
@@ -63,12 +60,15 @@ export default function HomeScreen() {
                 <QButton
                   label="Inizia"
                   variant="ghost"
+                  // Starting a workout is a weighty action, whatever the button looks like.
+                  haptic="medium"
                   block
                   icon={(c) => <Ionicons name="play" size={20} color={c} />}
                   style={styles.start}
                   onPress={() => start(r.id)}
                 />
               </Card>
+              </QHalo>
             </Animated.View>
           );
         })}
@@ -112,8 +112,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
-  activeLabel: { ...qText.label, color: C.accentInk, textTransform: 'uppercase' },
-  activeName: { ...qText.title2, color: C.ink, marginVertical: S[1] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
@@ -121,7 +119,8 @@ const styles = StyleSheet.create({
   sheetTitle: { ...qText.title2, color: C.ink },
   sheetText: { ...qText.body, color: C.inkMuted },
   sheetActions: { flexDirection: 'row', gap: S[3] },
-  // A quiet olive pill with yellow text (the ghost variant's color), so the
+  // A quiet soft-accent pill with accent text (the ghost variant's color), so the
   // grey cards do not all carry a filled accent button.
-  start: { marginTop: S[4], backgroundColor: C.accentSoft, ...clay.sm },
+  // The full clay shadow: QButton splits it into drop shadow and inset layer.
+  start: { marginTop: S[4], backgroundColor: C.accentSoft, boxShadow: C.shadowClaySm },
 });

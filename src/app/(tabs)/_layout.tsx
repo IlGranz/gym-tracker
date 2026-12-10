@@ -2,8 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { ComponentProps } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppHeader } from '../../components/AppHeader';
 import { C } from '../../lib/theme';
-import { QFloatingTabBar, qFont, type QTabItem } from 'quiete';
+import { QFloatingTabBar, type QTabItem } from 'quiete';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -44,10 +45,9 @@ export default function TabsLayout() {
     <Tabs
       tabBar={(props) => <QuieteTabBar {...props} />}
       screenOptions={{
-        headerStyle: { backgroundColor: C.bg },
-        headerShadowVisible: false,
-        headerTintColor: C.ink,
-        headerTitleStyle: { ...qFont('800'), fontSize: 22 },
+        // The same Quiete top bar as the stack screens, without the back circle.
+        header: (props) => <AppHeader {...props} />,
+        headerTransparent: true,
         sceneStyle: { backgroundColor: C.bg },
       }}
     >

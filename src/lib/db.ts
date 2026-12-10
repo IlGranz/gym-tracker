@@ -213,6 +213,10 @@ const MIGRATIONS: (() => void)[] = [
     // Measurements now sync with a different spreadsheet: send them all again.
     db.execSync('UPDATE measurements SET synced = 0');
   },
+  // Warm-up sets: logged in the app, left out of the sheet, stats and records.
+  () => {
+    db.execSync('ALTER TABLE sets ADD COLUMN warmup INTEGER NOT NULL DEFAULT 0');
+  },
 ];
 
 export function initDb() {

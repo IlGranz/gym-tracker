@@ -3,19 +3,24 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Muted, Placeholder } from '../../components/ui';
+import { Card, Muted, Placeholder } from '../../components/ui';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
 import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S } from '../../lib/theme';
-import { QDeleteButton, qFont, qText } from 'quiete';
+import { QDeleteButton, QTopBarAction, qFont, qText, useQ } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 /** A finished workout: summary, every set, edit and delete. */
 export default function WorkoutDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const workoutId = Number(id);
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const { haptic } = useQ();
+  const barSpace = useActiveBarSpace();
   const [editing, setEditing] = useState(false);
   // Bumped after editing so the read-only view re-reads the database.
   const [version, setVersion] = useState(0);
@@ -27,7 +32,9 @@ export default function WorkoutDetailScreen() {
 
   const items = workoutItems(workoutId);
   const sets = workoutSets(workoutId).filter((s) => s.done);
-  const volume = sets.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+  // Warm-ups are listed but not counted.
+  const working = sets.filter((s) => !s.warmup);
+  const volume = working.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
   void version;
 
   const stopEditing = () => {
@@ -44,19 +51,19 @@ export default function WorkoutDetailScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Stack.Screen
         options={{
           title: workout.name,
           headerRight: () =>
             editing ? (
-              <Button title="Fatto" small onPress={stopEditing} />
+              <QTopBarAction label="Fatto" variant="primary" onPress={stopEditing} />
             ) : (
-              <Button title="Modifica" small variant="secondary" onPress={() => setEditing(true)} />
+              <QTopBarAction label="Modifica" variant="soft" onPress={() => setEditing(true)} />
             ),
         }}
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + S[6] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: insets.bottom + S[6] + barSpace }]} keyboardShouldPersistTaps="handled">
         <Card style={{ marginBottom: S[5] }}>
           <Text style={styles.date}>{fmtLongDate(workout.started_at)}</Text>
           <Muted>
@@ -65,7 +72,7 @@ export default function WorkoutDetailScreen() {
           </Muted>
           <View style={styles.stats}>
             <Stat value={String(items.length)} label="esercizi" />
-            <Stat value={String(sets.length)} label="serie" />
+            <Stat value={String(working.length)} label="serie" />
             <Stat value={fmtVolume(volume)} label="volume" />
           </View>
         </Card>
@@ -78,13 +85,15 @@ export default function WorkoutDetailScreen() {
               const itemSets = sets.filter((s) => s.item_id === item.id);
               return (
                 <Card key={item.id}>
-                  <Pressable onPress={() => router.push(`/esercizio/${item.exercise_id}`)} style={styles.exRow} accessibilityRole="link">
+                  <Pressable onPress={() => { haptic('light'); router.push(`/esercizio/${item.exercise_id}`); }} style={styles.exRow} accessibilityRole="link">
                     <Text style={styles.exName}>{item.name}</Text>
                     <Ionicons name="chevron-forward" size={18} color={C.inkMuted} />
                   </Pressable>
                   {itemSets.map((s) => (
                     <View key={s.id} style={styles.setRow}>
-                      <Text style={styles.setNum}>{s.idx + 1}</Text>
+                      <Text style={[styles.setNum, s.warmup ? { color: C.inkMuted } : null]}>
+                        {s.warmup ? 'R' : itemSets.filter((o) => !o.warmup).indexOf(s) + 1}
+                      </Text>
                       <Text style={styles.setText}>{fmtSet(s.weight, s.reps, s.rir)}</Text>
                     </View>
                   ))}

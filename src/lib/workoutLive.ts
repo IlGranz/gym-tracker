@@ -8,9 +8,9 @@ import type { SetRow, WorkoutItem } from './types';
 /**
  * Ongoing Android notification for the workout in progress (Hevy style):
  * the next set with "Completa la serie", or the rest countdown with "Salta",
- * "-15s" and "+15s". It is shown for the whole workout, so it is there every
- * time the app goes to the background, and the buttons work without opening
- * the app.
+ * "-15s" and "+15s". JS keeps its state up to date for the whole workout; the
+ * native side posts it only while the app is in the background, and the
+ * buttons work without opening the app.
  */
 
 // ---------------------------------------------------------------------------
@@ -43,19 +43,21 @@ type NextSet = {
   rir: number | null;
 };
 
+/** The next working set to do; warm-ups stay out of the notification. */
 function findNextSet(workoutId: number): NextSet | null {
   const items = workoutItems(workoutId);
-  const sets = workoutSets(workoutId);
+  const sets = workoutSets(workoutId).filter((s) => !s.warmup);
   const set = sets.find((s) => !s.done);
   if (!set) return null;
   const item = items.find((i) => i.id === set.item_id);
   if (!item) return null;
   const itemSets = sets.filter((s) => s.item_id === item.id);
-  const prev = previousSets(item.exercise_id, workoutId)[set.idx];
+  const number = itemSets.findIndex((s) => s.id === set.id);
+  const prev = previousSets(item.exercise_id, workoutId)[number];
   return {
     set,
     item,
-    number: itemSets.findIndex((s) => s.id === set.id) + 1,
+    number: number + 1,
     count: itemSets.length,
     weight: set.weight ?? prev?.weight ?? null,
     reps: set.reps ?? prev?.reps ?? null,

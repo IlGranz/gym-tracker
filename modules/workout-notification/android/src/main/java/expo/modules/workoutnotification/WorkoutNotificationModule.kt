@@ -33,6 +33,17 @@ class WorkoutNotificationModule : Module() {
 
     OnCreate {
       instance = this@WorkoutNotificationModule
+      // JS loads this module while the app is on screen.
+      if (appContext.currentActivity != null) WorkoutNotification.setAppVisible(context, true)
+    }
+
+    // The notification is shown only while the app is in the background.
+    OnActivityEntersForeground {
+      WorkoutNotification.setAppVisible(context, true)
+    }
+
+    OnActivityEntersBackground {
+      WorkoutNotification.setAppVisible(context, false)
     }
 
     OnDestroy {

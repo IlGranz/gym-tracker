@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } f
 import { showAlert } from '../../lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '../../components/ExercisePicker';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { Button, Muted, Placeholder, type IconName } from '../../components/ui';
 import { fmtRest } from '../../lib/format';
 import {
@@ -17,9 +18,10 @@ import {
   routineItems,
   updateRoutineItem,
 } from '../../lib/repo';
-import { C, clay, R, S } from '../../lib/theme';
-import { QCard, QDeleteButton, QField, QPressable, qFont, qText } from 'quiete';
+import { C, clay, clayInset, R, S } from '../../lib/theme';
+import { QClayInset, QCard, QDeleteButton, QField, QPressable, qFont, qText } from 'quiete';
 import type { RoutineItem } from '../../lib/types';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 const REST_STEP = 15;
 const MIN_REST = 15;
@@ -29,6 +31,8 @@ export default function RoutineEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const routineId = Number(id);
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const barSpace = useActiveBarSpace();
   const [routine] = useState(() => getRoutine(routineId));
   const [name, setName] = useState(routine?.name ?? '');
   const [items, setItems] = useState(() => routineItems(routineId));
@@ -52,9 +56,9 @@ export default function RoutineEditorScreen() {
   const totalSets = items.reduce((s, i) => s + i.sets, 0);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Stack.Screen options={{ title: name.trim() || 'Scheda' }} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: insets.bottom + 40 + barSpace }]} keyboardShouldPersistTaps="handled">
         <QField
           label="Nome"
           hint="Nome della scheda"
@@ -212,6 +216,7 @@ function SmallBtn({
 }) {
   return (
     <QPressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.smallBtn, disabled ? styles.disabled : clay.sm]}>
+      {disabled ? null : <QClayInset shadow={clayInset.sm} radius={R.full} />}
       <Ionicons name={icon} size={20} color={danger ? C.danger : C.ink} />
     </QPressable>
   );

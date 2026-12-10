@@ -41,6 +41,6 @@
       android:layout_marginStart="12dp"
       android:layout_weight="1"
       android:max="1000"
-      android:progressTint="#69c3ff" />
+      android:progressTint="#78c2f5" />
   </LinearLayout>
 </LinearLayout>

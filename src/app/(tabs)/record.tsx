@@ -3,13 +3,17 @@ import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Placeholder } from '../../components/ui';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
 import { C, S } from '../../lib/theme';
 import { QCard, QField, qTabBarSpace, qText } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function RecordsScreen() {
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const barSpace = useActiveBarSpace();
   const [list, setList] = useState(exerciseOverviews);
   useFocusEffect(useCallback(() => setList(exerciseOverviews()), []));
   const [query, setQuery] = useState('');
@@ -25,7 +29,7 @@ export default function RecordsScreen() {
     <FlatList
       data={shown}
       keyExtractor={(e) => String(e.exercise_id)}
-      contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}
+      contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <QField label="Cerca esercizio" value={query} onChangeText={setQuery} style={styles.search} autoCorrect={false} />

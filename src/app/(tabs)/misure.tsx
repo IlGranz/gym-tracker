@@ -1,17 +1,19 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
 import { LineChart } from '../../components/LineChart';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/format';
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S } from '../../lib/theme';
-import { QChip, QField, QLoadingButton, qTabBarSpace, qText } from 'quiete';
+import { QChip, QField, QLoadingButton, qTabBarSpace, qText, useQ } from 'quiete';
 import type { Measurement, MeasurementField } from '../../lib/types';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 type Draft = Record<MeasurementField, string>;
 
@@ -25,6 +27,11 @@ function draftFor(date: string): { values: Draft; notes: string } {
   return { values, notes: m?.notes ?? '' };
 }
 
+/** Deep equality for the small plain rows read from SQLite. */
+function same(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Noon of a date key, so day arithmetic never trips over DST changes. */
 function keyToTs(key: string): number {
   return new Date(`${key}T12:00:00`).getTime();
@@ -32,6 +39,9 @@ function keyToTs(key: string): number {
 
 export default function MeasurementsScreen() {
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const { haptic } = useQ();
+  const barSpace = useActiveBarSpace();
   const [date, setDate] = useState(() => dateKey(Date.now()));
   const [draft, setDraft] = useState(() => draftFor(dateKey(Date.now())));
   // True once the user types in the form: a sync must not overwrite it.
@@ -46,10 +56,16 @@ export default function MeasurementsScreen() {
     dirtyRef.current = dirty;
   }, [date, dirty]);
 
-  /** Re-reads the list, and the form unless the user is editing it. */
+  /** Re-reads the list, and the form unless the user is editing it. State changes only when
+   *  the data did: every focus and every sync reloads, and re-rendering the whole tab for
+   *  nothing made it stutter. */
   const reload = useCallback(() => {
-    setList(listMeasurements());
-    if (!dirtyRef.current) setDraft(draftFor(dateRef.current));
+    const next = listMeasurements();
+    setList((prev) => (same(prev, next) ? prev : next));
+    if (!dirtyRef.current) {
+      const d = draftFor(dateRef.current);
+      setDraft((prev) => (same(prev, d) ? prev : d));
+    }
   }, []);
 
   // Values typed in the measurements sheet show up when the tab opens.
@@ -65,11 +81,11 @@ export default function MeasurementsScreen() {
     setDraft(update);
   };
 
-  const openDay = (key: string) => {
+  const openDay = useCallback((key: string) => {
     setDate(key);
     setDraft(draftFor(key));
     setDirty(false);
-  };
+  }, []);
 
   const last = list[0];
   // Fixed at mount; reopening the app picks up a new day.
@@ -96,111 +112,161 @@ export default function MeasurementsScreen() {
     syncInBackground().then(reload);
   };
 
-  const confirmDelete = (m: Measurement) =>
-    showAlert('Eliminare le misure?', fmtLongDate(keyToTs(m.date)), [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Elimina',
-        style: 'destructive',
-        onPress: () => {
-          deleteMeasurement(m.id);
-          setList(listMeasurements());
-          if (m.date === date) openDay(date);
-          syncInBackground().then(reload);
+  const confirmDelete = useCallback(
+    (m: Measurement) =>
+      showAlert('Eliminare le misure?', fmtLongDate(keyToTs(m.date)), [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Elimina',
+          style: 'destructive',
+          onPress: () => {
+            deleteMeasurement(m.id);
+            setList(listMeasurements());
+            if (m.date === dateRef.current) openDay(m.date);
+            syncInBackground().then(reload);
+          },
         },
-      },
-    ]);
+      ]),
+    [openDay, reload],
+  );
 
   const field = MEASUREMENT_FIELDS.find((f) => f.key === chartField)!;
-  const points = [...list]
-    .reverse()
-    .filter((m) => m[chartField] != null)
-    .map((m) => ({ x: keyToTs(m.date), y: m[chartField] as number }));
+  // Memoized with the chart and the history, so typing in the form redraws neither.
+  const points = useMemo(
+    () =>
+      [...list]
+        .reverse()
+        .filter((m) => m[chartField] != null)
+        .map((m) => ({ x: keyToTs(m.date), y: m[chartField] as number })),
+    [list, chartField],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Measurement }) => <HistoryItem m={item} onOpen={openDay} onDelete={confirmDelete} />,
+    [openDay, confirmDelete],
+  );
+
+  // The form and the chart scroll as the list's header. The history is a virtualized list: only
+  // the cards near the screen are drawn, so opening the tab costs the same however many days are
+  // saved, and every day stays reachable by scrolling.
+  const header = (
+    <>
+      <Card>
+        <View style={styles.dateRow}>
+          <Pressable onPress={() => { haptic('selection'); changeDay(-1); }} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Giorno precedente">
+            <Ionicons name="chevron-back" size={24} color={C.accentInk} />
+          </Pressable>
+          <Text style={styles.date}>{date === today ? 'Oggi' : fmtLongDate(keyToTs(date))}</Text>
+          <Pressable
+            onPress={() => { haptic('selection'); changeDay(1); }}
+            disabled={date === today}
+            style={[styles.arrow, date === today && { opacity: 0.4 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Giorno successivo"
+          >
+            <Ionicons name="chevron-forward" size={24} color={C.accentInk} />
+          </Pressable>
+        </View>
+
+        <View style={styles.grid}>
+          {SHOWN_FIELDS.map((f) => (
+            <QField
+              key={f.key}
+              style={styles.field}
+              label={f.unit === 'cm' ? f.label : `${f.label} (${f.unit})`}
+              value={draft.values[f.key]}
+              onChangeText={(t) => editDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
+              hint={last?.[f.key] != null ? fmtNum(last[f.key]) : undefined}
+              keyboardType="decimal-pad"
+            />
+          ))}
+        </View>
+        <QField
+          style={styles.notes}
+          label="Note (facoltative)"
+          value={draft.notes}
+          onChangeText={(t) => editDraft((d) => ({ ...d, notes: t }))}
+          multiline
+        />
+        <View style={{ marginTop: S[4] }}>
+          <QLoadingButton
+            label="Salva misure"
+            doneText={`Misure del ${fmtShortDate(keyToTs(date))} salvate.`}
+            onPress={save}
+          />
+        </View>
+      </Card>
+
+      <SectionTitle>Andamento</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {SHOWN_FIELDS.map((f) => (
+          <QChip key={f.key} label={f.label} on={chartField === f.key} onPress={() => setChartField(f.key)} />
+        ))}
+      </ScrollView>
+      <Card>
+        <LineChart points={points} unit={` ${field.unit}`} />
+      </Card>
+
+      <SectionTitle>Storico</SectionTitle>
+    </>
+  );
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]} keyboardShouldPersistTaps="handled">
-        <Card>
-          <View style={styles.dateRow}>
-            <Pressable onPress={() => changeDay(-1)} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Giorno precedente">
-              <Ionicons name="chevron-back" size={24} color={C.accentInk} />
-            </Pressable>
-            <Text style={styles.date}>{date === today ? 'Oggi' : fmtLongDate(keyToTs(date))}</Text>
-            <Pressable
-              onPress={() => changeDay(1)}
-              disabled={date === today}
-              style={[styles.arrow, date === today && { opacity: 0.4 }]}
-              accessibilityRole="button"
-              accessibilityLabel="Giorno successivo"
-            >
-              <Ionicons name="chevron-forward" size={24} color={C.accentInk} />
-            </Pressable>
-          </View>
-
-          <View style={styles.grid}>
-            {SHOWN_FIELDS.map((f) => (
-              <QField
-                key={f.key}
-                style={styles.field}
-                label={f.unit === 'cm' ? f.label : `${f.label} (${f.unit})`}
-                value={draft.values[f.key]}
-                onChangeText={(t) => editDraft((d) => ({ ...d, values: { ...d.values, [f.key]: t } }))}
-                hint={last?.[f.key] != null ? fmtNum(last[f.key]) : undefined}
-                keyboardType="decimal-pad"
-              />
-            ))}
-          </View>
-          <QField
-            style={styles.notes}
-            label="Note (facoltative)"
-            value={draft.notes}
-            onChangeText={(t) => editDraft((d) => ({ ...d, notes: t }))}
-            multiline
-          />
-          <View style={{ marginTop: S[4] }}>
-            <QLoadingButton
-              label="Salva misure"
-              doneText={`Misure del ${fmtShortDate(keyToTs(date))} salvate.`}
-              onPress={save}
-            />
-          </View>
-        </Card>
-
-        <SectionTitle>Andamento</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {SHOWN_FIELDS.map((f) => (
-            <QChip key={f.key} label={f.label} on={chartField === f.key} onPress={() => setChartField(f.key)} />
-          ))}
-        </ScrollView>
-        <Card>
-          <LineChart points={points} unit={` ${field.unit}`} />
-        </Card>
-
-        <SectionTitle>Storico</SectionTitle>
-        {list.length === 0 ? (
-          <Muted>Nessuna misura salvata.</Muted>
-        ) : (
-          <View style={{ gap: S[4] }}>
-            {list.map((m) => (
-              <Pressable key={m.id} onLongPress={() => confirmDelete(m)} onPress={() => openDay(m.date)}>
-                <Card>
-                  <Text style={styles.histDate}>{fmtShortDate(keyToTs(m.date))}</Text>
-                  <Text style={styles.histValues}>
-                    {SHOWN_FIELDS.filter((f) => m[f.key] != null)
-                      .map((f) => `${f.label} ${fmtNum(m[f.key])}${f.unit === '%' ? '%' : ''}`)
-                      .join(' · ')}
-                  </Text>
-                  {m.notes ? <Text style={styles.histNotes}>{m.notes}</Text> : null}
-                </Card>
-              </Pressable>
-            ))}
-            <Muted>Tocca per modificare, tieni premuto per eliminare.</Muted>
-          </View>
-        )}
-      </ScrollView>
+      <FlatList
+        data={list}
+        keyExtractor={keyOf}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListEmptyComponent={<Muted>Nessuna misura salvata.</Muted>}
+        ListFooterComponent={
+          list.length > 0 ? <Muted style={{ marginTop: S[4] }}>Tocca per modificare, tieni premuto per eliminare.</Muted> : undefined
+        }
+        ItemSeparatorComponent={Gap}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
+        contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}
+        keyboardShouldPersistTaps="handled"
+      />
     </KeyboardAvoidingView>
   );
 }
+
+const keyOf = (m: Measurement) => String(m.id);
+
+function Gap() {
+  return <View style={{ height: S[4] }} />;
+}
+
+/** One saved day. A long press arms the delete (medium); a tap opens the day (light). */
+const HistoryItem = memo(function HistoryItem({
+  m,
+  onOpen,
+  onDelete,
+}: {
+  m: Measurement;
+  onOpen: (date: string) => void;
+  onDelete: (m: Measurement) => void;
+}) {
+  const { haptic } = useQ();
+  return (
+    <Pressable
+      onLongPress={() => { haptic('medium'); onDelete(m); }}
+      onPress={() => { haptic('light'); onOpen(m.date); }}
+    >
+      <Card>
+        <Text style={styles.histDate}>{fmtShortDate(keyToTs(m.date))}</Text>
+        <Text style={styles.histValues}>
+          {SHOWN_FIELDS.filter((f) => m[f.key] != null)
+            .map((f) => `${f.label} ${fmtNum(m[f.key])}${f.unit === '%' ? '%' : ''}`)
+            .join(' · ')}
+        </Text>
+        {m.notes ? <Text style={styles.histNotes}>{m.notes}</Text> : null}
+      </Card>
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },

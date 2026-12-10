@@ -7,7 +7,9 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
 import { Button, Card, Muted, SectionTitle } from '../../components/ui';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { dateKey, fmtRest, fmtShortDate, fmtTime } from '../../lib/format';
+import { setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { importWorkouts, parseImportFile, previewImport } from '../../lib/importData';
 import { ensureExercise, getSetting, listExercises, setSetting, SETTING_KEEP_AWAKE } from '../../lib/repo';
 import {
@@ -28,10 +30,15 @@ import {
   workoutRows,
 } from '../../lib/sheets';
 import { C, R, S } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast } from 'quiete';
+import { QBreathe, QField, QLoadingButton, QSwitch, qTabBarSpace, qText, QToast, useQ } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const hapticsOn = useHapticsEnabled();
+  const { haptic } = useQ();
+  const barSpace = useActiveBarSpace();
   const [url, setUrl] = useState(() => getSetting(SETTING_URL) ?? '');
   const [measureUrl, setMeasureUrl] = useState(() => getSetting(SETTING_MEASURE_URL) ?? '');
   const [secret, setSecret] = useState(() => getSetting(SETTING_SECRET) ?? '');
@@ -129,7 +136,7 @@ export default function SettingsScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]} keyboardShouldPersistTaps="handled">
         <SectionTitle>Google Fogli</SectionTitle>
         <Card style={{ gap: S[3] }}>
           <QField
@@ -259,6 +266,13 @@ export default function SettingsScreen() {
               }}
             />
           </View>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchTitle}>Vibrazione</Text>
+              <Muted>Una breve vibrazione a ogni tocco</Muted>
+            </View>
+            <QSwitch label="Vibrazione" value={hapticsOn} onValueChange={setHapticsEnabled} />
+          </View>
         </Card>
 
         <SectionTitle>Esercizi</SectionTitle>
@@ -281,7 +295,10 @@ export default function SettingsScreen() {
                 <Pressable
                   key={e.id}
                   style={styles.exerciseRow}
-                  onPress={() => router.push(`/esercizio/${e.id}`)}
+                  onPress={() => {
+                    haptic('light');
+                    router.push(`/esercizio/${e.id}`);
+                  }}
                   accessibilityRole="button"
                 >
                   <Text style={styles.exerciseName}>{e.name}</Text>
@@ -299,7 +316,7 @@ export default function SettingsScreen() {
         </View>
         <Button title="Importa allenamenti (file JSON)" small block variant="ghost" style={{ marginTop: S[3] }} onPress={pickImport} />
       </ScrollView>
-      <View style={[styles.toast, { bottom: qTabBarSpace(insets.bottom) - S[2] }]} pointerEvents="box-none">
+      <View style={[styles.toast, { bottom: qTabBarSpace(insets.bottom) - S[2] + barSpace }]} pointerEvents="box-none">
         <QToast message={toast} onHide={() => setToast(null)} />
       </View>
     </KeyboardAvoidingView>

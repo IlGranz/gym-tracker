@@ -7,12 +7,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +26,15 @@ import org.json.JSONObject
  * - rest: countdown and progress bar, with "Salta", "-15s", "+15s".
  * When the rest ends it switches to the set state by itself.
  *
+ * It is shown only while the app is in the background: with the app open the
+ * screen already shows the same things, so the notification, its status bar
+ * icon and the foreground service go away (see setAppVisible).
+ *
+ * On Android 16+ the rest state is a Live Update (a promoted ongoing
+ * notification): the status bar shows a chip with the countdown in place of
+ * the app icon, and tapping the chip opens the notification. Older versions
+ * keep the custom layout with the progress bar.
+ *
  * The state is kept in SharedPreferences so the buttons work even if the
  * module was recreated.
  */
@@ -34,7 +44,14 @@ object WorkoutNotification {
   private const val PREFS = "workout_notification"
   private const val KEY_STATE = "state"
   private const val KEY_PENDING = "pending_actions"
-  private const val ACCENT = 0xFFF2CF3C.toInt()
+  /** Quiete gym-blue accent (#78c2f5), the app's theme color (src/lib/theme.ts). */
+  private const val ACCENT = 0xFF78C2F5.toInt()
+  /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING: public only from SDK 37, read by Android 16 too. */
+  private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
+  private const val LIVE_UPDATES_SDK = 36
+
+  /** True while an activity of the app is on screen: then nothing is posted. */
+  @Volatile private var appVisible = false
 
   data class State(
     /** Next set to do; null when every set is done. */
@@ -92,21 +109,70 @@ object WorkoutNotification {
 
   fun show(context: Context, state: State) {
     save(context, state)
-    if (!WorkoutService.running) {
+    if (!appVisible) startService(context)
+    render(context)
+  }
+
+  /**
+   * Called when the app comes to the screen or leaves it. Leaving runs in the
+   * activity's onPause, while the app still counts as in the foreground, so
+   * starting the foreground service is allowed there.
+   */
+  fun setAppVisible(context: Context, visible: Boolean) {
+    appVisible = visible
+    if (visible) {
+      handler.removeCallbacks(tick)
+      stopService(context)
+      NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    } else if (load(context) != null) {
+      startService(context)
+      render(context)
+    }
+  }
+
+  /** Whether the notification should be on screen now: a workout is saved and the app is away. */
+  fun shouldShow(context: Context): Boolean = !appVisible && load(context) != null
+
+  private fun startService(context: Context) {
+    if (!WorkoutService.running && !WorkoutService.starting) {
       try {
+        WorkoutService.starting = true
         ContextCompat.startForegroundService(context, Intent(context, WorkoutService::class.java))
       } catch (e: Exception) {
         // Starting a foreground service from the background is not allowed:
         // a plain notification still works.
+        WorkoutService.starting = false
       }
     }
-    render(context)
+  }
+
+  /**
+   * Stops the service. A service started with startForegroundService must call
+   * startForeground before it stops, or Android kills the app: when the app goes
+   * away and comes back at once (a deep link, a quick switch), the stop would land
+   * before the service has started. Then it is left to start: it checks
+   * shouldShow and stops itself.
+   */
+  private fun stopService(context: Context) {
+    if (WorkoutService.starting) return
+    context.stopService(Intent(context, WorkoutService::class.java))
+  }
+
+  /** A bare notification, for a service that must start in the foreground but has nothing to show. */
+  fun placeholder(context: Context): Notification {
+    ensureChannel(context)
+    return NotificationCompat.Builder(context, CHANNEL_ID)
+      .setSmallIcon(smallIcon(context))
+      .setColor(ACCENT)
+      .setSilent(true)
+      .setContentTitle("Allenamento in corso")
+      .build()
   }
 
   fun hide(context: Context) {
     save(context, null)
     handler.removeCallbacks(tick)
-    context.stopService(Intent(context, WorkoutService::class.java))
+    stopService(context)
     NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
   }
 
@@ -156,7 +222,7 @@ object WorkoutNotification {
     val state = load(app)
     val notification = build(app)
     val manager = NotificationManagerCompat.from(app)
-    if (state == null || notification == null) {
+    if (state == null || notification == null || appVisible) {
       manager.cancel(NOTIFICATION_ID)
       return
     }
@@ -177,6 +243,7 @@ object WorkoutNotification {
     val state = load(context) ?: return null
     ensureChannel(context)
     val now = System.currentTimeMillis()
+    if (state.resting(now) && Build.VERSION.SDK_INT >= LIVE_UPDATES_SDK) return buildLiveRest(context, state, now)
 
     val builder = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(smallIcon(context))
@@ -224,6 +291,50 @@ object WorkoutNotification {
     return builder.build()
   }
 
+  /**
+   * The rest state as a Live Update. A promoted notification must use a
+   * standard template (no custom views), be ongoing, have a title and not be
+   * colorized; the chip in the status bar shows the countdown chronometer.
+   */
+  @RequiresApi(LIVE_UPDATES_SDK)
+  private fun buildLiveRest(context: Context, state: State, now: Long): Notification {
+    val total = maxOf(1L, state.restDuration * 1000)
+    val elapsed = ((total - (state.restEndAt - now)) * 1000 / total).toInt().coerceIn(0, 1000)
+    fun action(title: String, action: String) =
+      Notification.Action.Builder(null, title, actionIntent(context, action)).build()
+    val builder = Notification.Builder(context, CHANNEL_ID)
+      .setSmallIcon(smallIcon(context))
+      .setColor(ACCENT)
+      .setContentTitle(state.restTitle ?: "Recupero")
+      .setContentText(state.restText ?: "")
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setCategory(Notification.CATEGORY_STATUS)
+      .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+      // The countdown, in the notification and in the status bar chip.
+      .setWhen(state.restEndAt)
+      .setShowWhen(true)
+      .setUsesChronometer(true)
+      .setChronometerCountDown(true)
+      .setStyle(
+        // Styled by progress (the default): the part of the rest still to go is drawn faded.
+        Notification.ProgressStyle()
+          .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000).setColor(ACCENT)))
+          .setProgress(elapsed),
+      )
+      .addAction(action("Salta", WorkoutActionReceiver.ACTION_SKIP))
+      .addAction(action("-15s", WorkoutActionReceiver.ACTION_MINUS))
+      .addAction(action("+15s", WorkoutActionReceiver.ACTION_PLUS))
+      // Samsung One UI shows promoted notifications in its status bar chip only for allowlisted
+      // apps, or for every app with Developer options > "Notifiche live per tutte le app" on.
+      // The undocumented "android.ongoingActivityNoti.automation" extra also opens it, but One UI
+      // then labels the notification "Gemini Intelligence", so it is not used.
+      .addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
+    openAppIntent(context)?.let { builder.setContentIntent(it) }
+    return builder.build()
+  }
+
   private fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -234,7 +345,7 @@ object WorkoutNotification {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       enableVibration(false)
       setSound(null, null)
-      lightColor = Color.YELLOW
+      lightColor = ACCENT
     }
     manager.createNotificationChannel(channel)
   }

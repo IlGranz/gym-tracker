@@ -45,7 +45,14 @@ function AlertSheet({ alert }: { alert: PendingAlert }) {
           <View style={buttons.length <= 2 ? styles.row : styles.column}>
             {buttons.map((b, i) => (
               <View key={i} style={buttons.length <= 2 ? { flex: 1 } : null}>
-                <QButton label={b.text ?? 'OK'} variant={variantOf(b)} block onPress={() => press(b)} />
+                <QButton
+                  label={b.text ?? 'OK'}
+                  variant={variantOf(b)}
+                  block
+                  // Confirming a destructive action: something is gone for good.
+                  haptic={b.style === 'destructive' ? 'warning' : undefined}
+                  onPress={() => press(b)}
+                />
               </View>
             ))}
           </View>

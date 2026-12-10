@@ -4,15 +4,19 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Calendar } from '../../components/Calendar';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { breath, Card, Muted, SectionTitle } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
-import { C, clay, R, routineColor, S } from '../../lib/theme';
-import { qTabBarSpace, qText } from 'quiete';
+import { C, clay, clayInset, R, routineColor, S } from '../../lib/theme';
+import { QClayInset, qTabBarSpace, qText } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const barSpace = useActiveBarSpace();
   const [workouts, setWorkouts] = useState(listWorkoutSummaries);
   useFocusEffect(useCallback(() => setWorkouts(listWorkoutSummaries()), []));
 
@@ -43,7 +47,7 @@ export default function HistoryScreen() {
   const monthName = MONTHS[month.getMonth()];
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, { paddingBottom: qTabBarSpace(insets.bottom) }]}>
+    <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}>
       <Card>
         <Calendar month={month} dots={dots} selected={selected} onSelect={setSelected} onMonthChange={changeMonth} />
       </Card>
@@ -75,6 +79,7 @@ export default function HistoryScreen() {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.stat}>
+      <QClayInset shadow={clayInset.base} radius={R.lg} />
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>

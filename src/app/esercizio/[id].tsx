@@ -1,16 +1,22 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { LineChart } from '../../components/LineChart';
 import { Card, Muted, Placeholder, SectionTitle } from '../../components/ui';
 import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
 import { getExercise, updateExercise } from '../../lib/repo';
 import { computeRecords, exerciseSessions, exerciseSets, type RecordEntry } from '../../lib/stats';
-import { C, clay, R, S } from '../../lib/theme';
-import { qFont, QSwitch, qText } from 'quiete';
+import { C, clay, clayInset, R, S } from '../../lib/theme';
+import { QClayInset, qFont, QSwitch, qText } from 'quiete';
+import { useTopBarSpace } from '../../components/AppHeader';
 
 /** Records, progress chart and full history of one exercise. */
 export default function ExerciseScreen() {
+  const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const barSpace = useActiveBarSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   const exerciseId = Number(id);
   const [exercise, setExercise] = useState(() => getExercise(exerciseId));
@@ -31,7 +37,7 @@ export default function ExerciseScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: insets.bottom + S[6] + barSpace }]}>
       <Stack.Screen options={{ title: exercise.name }} />
 
       <View style={styles.grid}>
@@ -96,6 +102,7 @@ function RecordTile({
   const value = entry ? (round ? Math.round(entry.value) : Math.round(entry.value * 10) / 10) : null;
   return (
     <View style={styles.tile}>
+      <QClayInset shadow={clayInset.base} radius={R.lg} />
       <Text style={styles.tileLabel}>{label}</Text>
       <Text style={styles.tileValue}>
         {value != null ? fmtNum(value) : '—'}

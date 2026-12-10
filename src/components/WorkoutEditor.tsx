@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
 import {
   addSet,
+  addWarmupSet,
   addWorkoutItem,
   moveWorkoutItem,
   previousSets,
@@ -17,11 +17,11 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
-import { C, clay, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText } from 'quiete';
+import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText, useQ } from 'quiete';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {
@@ -30,6 +30,9 @@ export type SetCompletedInfo = {
   /** Exercise name of the next set still to do, or null when all are done. */
   nextLabel: string | null;
 };
+
+/** Glow strength behind a finished exercise card (Quiete's default is 1). */
+const HALO_DONE = 1.3;
 
 export type WorkoutStats = { done: number; total: number; volume: number };
 
@@ -71,11 +74,13 @@ export function WorkoutEditor({
     return map;
   }, [items, workoutId]);
 
+  // Warm-ups are logged but never counted.
+  const working = sets.filter((s) => !s.warmup);
   const stats = {
-    done: sets.filter((s) => s.done).length,
-    total: sets.length,
+    done: working.filter((s) => s.done).length,
+    total: working.length,
     // Total volume lifted so far: weight x reps of the completed sets.
-    volume: sets.reduce((sum, s) => (s.done ? sum + (s.weight ?? 0) * (s.reps ?? 0) : sum), 0),
+    volume: working.reduce((sum, s) => (s.done ? sum + (s.weight ?? 0) * (s.reps ?? 0) : sum), 0),
   };
   useEffect(() => {
     onStats?.({ done: stats.done, total: stats.total, volume: stats.volume });
@@ -84,9 +89,9 @@ export function WorkoutEditor({
   const handleCompleted = (set: SetRow, item: WorkoutItem) => {
     reload();
     if (!onSetCompleted) return;
-    // Find the next set still to do, in workout order, to name it in the timer.
+    // Find the next working set still to do, in workout order, to name it in the timer.
     const fresh = workoutSets(workoutId);
-    const next = fresh.find((s) => !s.done);
+    const next = fresh.find((s) => !s.done && !s.warmup);
     const nextItem = next ? items.find((i) => i.id === next.item_id) : undefined;
     onSetCompleted({ set, item, nextLabel: nextItem?.name ?? null });
   };
@@ -146,7 +151,9 @@ function ExerciseCard({
   onCompleted: (set: SetRow) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const allDone = sets.length > 0 && sets.every((s) => s.done);
+  const { haptic } = useQ();
+  const working = sets.filter((s) => !s.warmup);
+  const allDone = working.length > 0 && working.every((s) => s.done);
 
   const remove = () => {
     setMenuOpen(false);
@@ -160,7 +167,8 @@ function ExerciseCard({
   };
 
   return (
-    <QHalo on={allDone}>
+    // A touch stronger than Quiete's default, so a finished exercise stands out in the list.
+    <QHalo on={allDone} strength={HALO_DONE}>
       <QCard>
         <View style={styles.cardHeader}>
           <View style={{ flex: 1 }}>
@@ -172,7 +180,7 @@ function ExerciseCard({
               {item.target_rir ? `RIR ${item.target_rir} · ` : ''}Recupero {fmtRest(item.rest_sec)}
             </Text>
           </View>
-          <Pressable onPress={() => setMenuOpen(true)} hitSlop={8} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Opzioni esercizio">
+          <Pressable onPress={() => { haptic('light'); setMenuOpen(true); }} hitSlop={8} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Opzioni esercizio">
             <Ionicons name="ellipsis-horizontal" size={22} color={C.inkMuted} />
           </Pressable>
         </View>
@@ -197,6 +205,18 @@ function ExerciseCard({
                     icon={(c) => <Ionicons name="arrow-down" size={20} color={c} />} />
                 </View>
               </View>
+              <QButton
+                label="Aggiungi riscaldamento"
+                small
+                block
+                variant="soft"
+                icon={(c) => <Ionicons name="flame-outline" size={20} color={c} />}
+                onPress={() => {
+                  setMenuOpen(false);
+                  addWarmupSet(item.id);
+                  onChanged();
+                }}
+              />
               <View style={styles.sheetRow}>
                 <View style={{ flex: 1 }}>
                   <QButton label="Rec −15s" small block variant="soft" onPress={() => changeRest(-15)} />
@@ -221,21 +241,28 @@ function ExerciseCard({
           <View style={styles.cCheck} />
         </View>
 
-        {sets.map((s, i) => (
+        {sets.map((s, i) => {
+          // Working sets are numbered 1..n after the warm-ups, and matched by that number
+          // with last session's working sets.
+          const n = working.indexOf(s);
+          const joins = (o: SetRow | undefined) => s.done === 1 && o?.done === 1 && o.warmup === s.warmup;
+          return (
           <SetRowView
             // Remount when the set is completed elsewhere (notification), so the
             // fields show the saved values.
             key={`${s.id}:${s.done_at ?? 0}`}
             set={s}
-            prev={previous[s.idx]}
+            number={n + 1}
+            prev={s.warmup ? undefined : previous[n]}
             bodyweight={item.bodyweight === 1}
-            // Done rows next to each other form one highlighted block.
-            joinTop={s.done === 1 && sets[i - 1]?.done === 1}
-            joinBottom={s.done === 1 && sets[i + 1]?.done === 1}
+            // Done rows of the same kind next to each other form one highlighted block.
+            joinTop={joins(sets[i - 1])}
+            joinBottom={joins(sets[i + 1])}
             onChanged={onChanged}
             onCompleted={onCompleted}
           />
-        ))}
+          );
+        })}
 
         <View style={{ marginTop: S[2] }}>
           <QButton
@@ -257,6 +284,7 @@ function ExerciseCard({
 
 function SetRowView({
   set,
+  number,
   prev,
   bodyweight,
   joinTop,
@@ -265,6 +293,8 @@ function SetRowView({
   onCompleted,
 }: {
   set: SetRow;
+  /** 1-based number among the working sets; unused for a warm-up. */
+  number: number;
   prev: SetRow | undefined;
   bodyweight: boolean;
   joinTop: boolean;
@@ -277,6 +307,7 @@ function SetRowView({
   const [reps, setReps] = useState(set.reps == null ? '' : String(set.reps));
   const [rir, setRir] = useState(fmtNum(set.rir));
   const done = set.done === 1;
+  const { haptic } = useQ();
 
   const save = (w: string, r: string, ri: string) => {
     const repsNum = parseNum(r);
@@ -306,12 +337,13 @@ function SetRowView({
     setRir(ri);
     save(w, r, ri);
     setDone(set.id, true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onCompleted(set);
   };
 
-  const confirmRemove = () =>
-    showAlert('Eliminare la serie?', undefined, [
+  // A long press on the number arms the delete (medium), as Quiete's delete button does.
+  const confirmRemove = () => {
+    haptic('medium');
+    showAlert(set.warmup ? 'Eliminare il riscaldamento?' : 'Eliminare la serie?', undefined, [
       { text: 'Annulla', style: 'cancel' },
       {
         text: 'Elimina',
@@ -322,6 +354,7 @@ function SetRowView({
         },
       },
     ]);
+  };
 
   const prevText = prev
     ? `${prev.weight != null ? `${fmtNum(prev.weight)}×` : ''}${prev.reps ?? ''}${prev.rir != null ? ` @${fmtNum(prev.rir)}` : ''}`
@@ -329,8 +362,13 @@ function SetRowView({
 
   return (
     <View style={[styles.setRow, done && styles.setRowDone, joinTop && styles.joinTop, joinBottom && styles.joinBottom]}>
-      <Pressable onLongPress={confirmRemove} style={styles.cSet} hitSlop={6}>
-        <Text style={styles.setNum}>{set.idx + 1}</Text>
+      <Pressable
+        onLongPress={confirmRemove}
+        style={styles.cSet}
+        hitSlop={6}
+        accessibilityLabel={set.warmup ? 'Riscaldamento' : `Serie ${number}`}
+      >
+        <Text style={[styles.setNum, set.warmup ? styles.warmupNum : null]}>{set.warmup ? 'R' : number}</Text>
       </Pressable>
       <Text style={[styles.prev, styles.cPrev]} numberOfLines={1}>
         {prevText}
@@ -380,6 +418,7 @@ function SetRowView({
           accessibilityLabel={done ? 'Serie completata' : 'Completa la serie'}
           style={[styles.check, done ? styles.checkDone : clay.sm]}
         >
+          <QClayInset shadow={done ? clayInset.pressed : clayInset.sm} radius={R.full} />
           <Ionicons name="checkmark" size={20} color={done ? C.accentInk : C.inkMuted} />
         </QPressable>
       </View>
@@ -406,6 +445,8 @@ const styles = StyleSheet.create({
   joinTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   joinBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   setNum: { ...qText.callout, ...qFont('700'), color: C.ink, textAlign: 'center' },
+  // Warm-ups are marked "R" (riscaldamento), quieter than the working set numbers.
+  warmupNum: { color: C.inkMuted },
   prev: { ...qText.caption, color: C.inkMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
   input: {
     ...qText.body,

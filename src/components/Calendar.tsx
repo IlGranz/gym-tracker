@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dateKey, MONTHS } from '../lib/format';
-import { C, clay, S } from '../lib/theme';
-import { qFont, qText } from 'quiete';
+import { C, clay, clayInset, S } from '../lib/theme';
+import { QClayInset, qFont, qText, useQ } from 'quiete';
 
 const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
@@ -25,6 +25,8 @@ export function Calendar({
   onSelect: (key: string | null) => void;
   onMonthChange: (delta: -1 | 1) => void;
 }) {
+  // Moving through months and days is a selection.
+  const { haptic } = useQ();
   const year = month.getFullYear();
   const m = month.getMonth();
   const first = new Date(year, m, 1);
@@ -41,13 +43,13 @@ export function Calendar({
   return (
     <View>
       <View style={styles.header}>
-        <Pressable onPress={() => onMonthChange(-1)} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese precedente">
+        <Pressable onPress={() => { haptic('selection'); onMonthChange(-1); }} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese precedente">
           <Ionicons name="chevron-back" size={24} color={C.accentInk} />
         </Pressable>
         <Text style={styles.title}>
           {MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} {year}
         </Text>
-        <Pressable onPress={() => onMonthChange(1)} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese successivo">
+        <Pressable onPress={() => { haptic('selection'); onMonthChange(1); }} hitSlop={8} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Mese successivo">
           <Ionicons name="chevron-forward" size={24} color={C.accentInk} />
         </Pressable>
       </View>
@@ -68,7 +70,7 @@ export function Calendar({
             const colors = dots.get(key) ?? [];
             const isSelected = key === selected;
             return (
-              <Pressable key={i} style={styles.cell} onPress={() => onSelect(isSelected ? null : key)}>
+              <Pressable key={i} style={styles.cell} onPress={() => { haptic('selection'); onSelect(isSelected ? null : key); }}>
                 <View
                   // Android drops the rounded corners when a clay shadow is added to a
                   // view that already exists (e.g. after changing month), which turns
@@ -81,6 +83,11 @@ export function Calendar({
                     isSelected && styles.daySelected,
                   ]}
                 >
+                  {isSelected ? (
+                    <QClayInset shadow={clayInset.pressed} radius={17} />
+                  ) : colors.length > 0 ? (
+                    <QClayInset shadow={clayInset.sm} radius={17} />
+                  ) : null}
                   <Text
                     style={[
                       styles.dayText,

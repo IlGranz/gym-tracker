@@ -92,12 +92,14 @@ export function workoutRows(ids: number[] | null): Cell[][] {
   const filter = ids ? `AND w.id IN (${ids.map(() => '?').join(',')})` : '';
   const rows = db.getAllSync<SetExportRow>(
     `SELECT w.id AS workout_id, w.started_at, w.ended_at, w.block, w.name AS workout_name,
-            wi.position, e.name AS exercise, s.idx, s.weight, s.reps, s.rir, wi.target_rir, wi.rest_sec
+            wi.position, e.name AS exercise,
+            (SELECT COUNT(*) FROM sets s2 WHERE s2.item_id = s.item_id AND s2.warmup = 0 AND s2.idx < s.idx) AS idx,
+            s.weight, s.reps, s.rir, wi.target_rir, wi.rest_sec
      FROM sets s
      JOIN workout_items wi ON wi.id = s.item_id
      JOIN workouts w ON w.id = wi.workout_id
      JOIN exercises e ON e.id = wi.exercise_id
-     WHERE s.done = 1 AND w.ended_at IS NOT NULL ${filter}
+     WHERE s.done = 1 AND s.warmup = 0 AND w.ended_at IS NOT NULL ${filter}
      ORDER BY w.started_at, wi.position, s.idx`,
     ...(ids ?? []),
   );

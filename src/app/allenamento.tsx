@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -14,7 +13,7 @@ import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
 import { detectPRs, type PRHit } from '../lib/stats';
-import { C, clay, R, S } from '../lib/theme';
+import { C, clay, clayInset, R, S } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
 import { refreshWorkoutNotification } from '../lib/workoutLive';
 import {
@@ -24,11 +23,16 @@ import {
   QFinishEyebrow,
   QFinishRow,
   QFinishWave,
+  QClayInset,
+  QTopBarAction,
+  qClay,
   qText,
   qTokens,
+  useQ,
   type QFinishWaveHandle,
   type QViewRef,
 } from 'quiete';
+import { useTopBarSpace } from '../components/AppHeader';
 
 const KEEP_AWAKE_TAG = 'workout';
 
@@ -52,6 +56,8 @@ export default function WorkoutScreen() {
   const allDone = stats.total > 0 && stats.done === stats.total;
   const now = useNow(1000, workout != null && !finished);
   const insets = useSafeAreaInsets();
+  const topSpace = useTopBarSpace();
+  const { haptic } = useQ();
   const { width } = useWindowDimensions();
   const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
   const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,8 +104,11 @@ export default function WorkoutScreen() {
 
   /** "Fine": the finish wave rolls out of the pressed button at once; saving waits for "Salva". */
   const finish = () => {
-    const done = workoutSets(workout.id).filter((s) => s.done);
+    // Warm-ups are not counted: a workout of warm-ups only has nothing to save.
+    const done = workoutSets(workout.id).filter((s) => s.done && !s.warmup);
     if (done.length === 0) {
+      // No wave (and no success) here: the tap gets its own haptic.
+      haptic('medium');
       showAlert('Nessuna serie completata', 'Vuoi scartare questo allenamento?', [
         { text: 'Annulla', style: 'cancel' },
         { text: 'Scarta', style: 'destructive', onPress: discardNow },
@@ -134,23 +143,28 @@ export default function WorkoutScreen() {
     startRest(info.item.rest_sec, info.nextLabel);
     const hits = detectPRs(info.set.id);
     if (hits.length === 0) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // The outcome of the set's tap: a record.
+    haptic('success');
     setPr({ exercise: info.item.name, hits });
     if (prTimer.current) clearTimeout(prTimer.current);
     prTimer.current = setTimeout(() => setPr(null), PR_BANNER_MS);
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={insets.top + 56}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Stack.Screen
         options={{
           title: workout.name,
-          // Flat in the header: the native header clips a clay shadow into a square halo.
-          headerRight: finished || allDone ? () => null : () => <QButton label="Fine" small style={styles.flat} onPress={finish} />,
+          headerRight: finished || allDone
+            ? () => null
+            : () => (
+                // No haptic of its own: the finish wave plays success.
+                <QTopBarAction label="Fine" variant="primary" haptic={null} onPress={finish} />
+              ),
         }}
       />
       <QFinishWave ref={wave} summary={summary} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: S[6] + bottomSpace }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: S[6] + bottomSpace }]} keyboardShouldPersistTaps="handled">
           <WorkoutEditor
             workoutId={workout.id}
             onSetCompleted={onSetCompleted}
@@ -180,7 +194,7 @@ export default function WorkoutScreen() {
             // Stays in place under the finish wave, which starts from it.
             <Animated.View entering={breath(0)} style={styles.bottomFinish}>
               <View ref={bottomFinish} collapsable={false}>
-                <Button title="Termina allenamento" onPress={finish} />
+                <Button title="Termina allenamento" haptic={null} onPress={finish} />
               </View>
             </Animated.View>
           ) : null}
@@ -191,7 +205,15 @@ export default function WorkoutScreen() {
             entering={breath(0)}
             exiting={FadeOut.duration(qTokens.duration.base)}
           >
-            <Pressable style={styles.prInner} onPress={() => setPr(null)} accessibilityRole="button">
+            <QClayInset shadow={floatClay.inset} radius={R.lg} />
+            <Pressable
+              style={styles.prInner}
+              onPress={() => {
+                haptic('light');
+                setPr(null);
+              }}
+              accessibilityRole="button"
+            >
               <Ionicons name="trophy-outline" size={22} color={C.accentInk} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.prTitle}>Nuovo record · {pr.exercise}</Text>
@@ -208,6 +230,7 @@ export default function WorkoutScreen() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
+      <QClayInset shadow={clayInset.base} radius={R.lg} />
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {value}
       </Text>
@@ -215,6 +238,8 @@ function Stat({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
+
+const floatClay = qClay(`${C.shadowClay}, ${C.shadowFloat}`);
 
 const styles = StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
@@ -232,7 +257,6 @@ const styles = StyleSheet.create({
   discard: { alignItems: 'center', marginTop: S[4] },
   summaryActions: { flexDirection: 'row', gap: S[3], marginTop: S[5] },
   bottomArea: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  flat: { boxShadow: '0px 0px 0px 0px transparent' },
   bottomFinish: { paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: S[3] },
   prBanner: {
     position: 'absolute',
@@ -241,7 +265,7 @@ const styles = StyleSheet.create({
     right: S[4],
     backgroundColor: C.surfaceRaised,
     borderRadius: R.lg,
-    boxShadow: `${C.shadowClay}, ${C.shadowFloat}`,
+    ...floatClay.outer,
   },
   prInner: { flexDirection: 'row', alignItems: 'center', gap: S[3], padding: S[4] },
   prTitle: { ...qText.headline, color: C.ink },

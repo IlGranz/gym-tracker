@@ -2,7 +2,7 @@ import { db } from './db';
 
 /**
  * History, records and personal-record (PR) detection.
- * Only completed sets (done = 1) count anywhere in this module.
+ * Only completed working sets (done = 1, warmup = 0) count anywhere in this module.
  */
 
 /** Estimated one-rep max (Epley), adjusted for RIR: reps + RIR = reps to failure. */
@@ -40,7 +40,7 @@ export function listWorkoutSummaries(): WorkoutSummary[] {
      FROM workouts w
      LEFT JOIN routines r ON r.id = w.routine_id
      LEFT JOIN workout_items wi ON wi.workout_id = w.id
-     LEFT JOIN sets s ON s.item_id = wi.id AND s.done = 1
+     LEFT JOIN sets s ON s.item_id = wi.id AND s.done = 1 AND s.warmup = 0
      WHERE w.ended_at IS NOT NULL
      GROUP BY w.id
      ORDER BY w.started_at DESC`,
@@ -68,7 +68,7 @@ export function exerciseSets(exerciseId: number): HistorySet[] {
      FROM sets s
      JOIN workout_items wi ON wi.id = s.item_id
      JOIN workouts w ON w.id = wi.workout_id
-     WHERE wi.exercise_id = ? AND s.done = 1
+     WHERE wi.exercise_id = ? AND s.done = 1 AND s.warmup = 0
      ORDER BY w.started_at, wi.position, s.idx`,
     exerciseId,
   );
@@ -117,7 +117,7 @@ export function exerciseOverviews(): ExerciseOverview[] {
   const exercises = db.getAllSync<{ id: number; name: string; bodyweight: number }>(
     `SELECT DISTINCT e.id, e.name, e.bodyweight FROM exercises e
      JOIN workout_items wi ON wi.exercise_id = e.id
-     JOIN sets s ON s.item_id = wi.id AND s.done = 1`,
+     JOIN sets s ON s.item_id = wi.id AND s.done = 1 AND s.warmup = 0`,
   );
   return exercises
     .map((e) => {
