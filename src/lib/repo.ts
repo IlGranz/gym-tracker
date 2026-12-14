@@ -198,9 +198,7 @@ export function startWorkout(routineId: number | null): number {
           item.target_rir,
           item.rest_sec,
         ).lastInsertRowId;
-        for (let i = 0; i < item.sets; i++) {
-          db.runSync('INSERT INTO sets (item_id, idx) VALUES (?, ?)', itemId, i);
-        }
+        insertEmptySets(itemId, item.exercise_id, workoutId, item.sets);
       }
     }
   });
@@ -239,9 +237,7 @@ export function addWorkoutItem(workoutId: number, exerciseId: number, sets = 2) 
       pos,
       ex?.rest_sec ?? 120,
     ).lastInsertRowId;
-    for (let i = 0; i < sets; i++) {
-      db.runSync('INSERT INTO sets (item_id, idx) VALUES (?, ?)', itemId, i);
-    }
+    insertEmptySets(itemId, exerciseId, workoutId, sets);
   });
   markUnsynced(workoutId);
 }
@@ -264,6 +260,9 @@ export function updateWorkoutItem(itemId: number, patch: { target_rir?: string |
   if (patch.rest_sec !== undefined) {
     db.runSync('UPDATE workout_items SET rest_sec = ? WHERE id = ?', patch.rest_sec, itemId);
   }
+  // Rest and target RIR are columns of the sheet: resend the workout.
+  const wid = workoutIdOfItem(itemId);
+  if (wid) markUnsynced(wid);
 }
 
 export function setWorkoutNotes(workoutId: number, notes: string) {
@@ -361,6 +360,36 @@ export function previousSets(exerciseId: number, excludeWorkoutId: number): SetR
   );
   if (!last) return [];
   return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = 0 ORDER BY idx', last.id);
+}
+
+/**
+ * Completed warm-ups of an exercise from the last finished workout (other than
+ * `excludeWorkoutId`) in which it had any: a workout where they were skipped
+ * does not reset them. A new workout starts with as many warm-ups, and they
+ * are the hints shown next to them.
+ */
+export function previousWarmups(exerciseId: number, excludeWorkoutId: number): SetRow[] {
+  const last = db.getFirstSync<{ id: number }>(
+    `SELECT wi.id FROM workout_items wi JOIN workouts w ON w.id = wi.workout_id
+     WHERE wi.exercise_id = ? AND w.id != ? AND w.ended_at IS NOT NULL
+       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1 AND s.warmup = 1)
+     ORDER BY w.started_at DESC LIMIT 1`,
+    exerciseId,
+    excludeWorkoutId,
+  );
+  if (!last) return [];
+  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = 1 ORDER BY idx', last.id);
+}
+
+/** Creates the empty sets of a new workout item: last time's warm-ups, then `sets` working sets. */
+function insertEmptySets(itemId: number, exerciseId: number, workoutId: number, sets: number) {
+  const warmups = previousWarmups(exerciseId, workoutId).length;
+  for (let i = 0; i < warmups; i++) {
+    db.runSync('INSERT INTO sets (item_id, idx, warmup) VALUES (?, ?, 1)', itemId, i);
+  }
+  for (let i = 0; i < sets; i++) {
+    db.runSync('INSERT INTO sets (item_id, idx) VALUES (?, ?)', itemId, warmups + i);
+  }
 }
 
 // ---------------------------------------------------------------------------

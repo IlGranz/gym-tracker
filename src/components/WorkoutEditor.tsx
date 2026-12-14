@@ -9,6 +9,7 @@ import {
   addWorkoutItem,
   moveWorkoutItem,
   previousSets,
+  previousWarmups,
   removeSet,
   removeWorkoutItem,
   setDone,
@@ -66,10 +67,16 @@ export function WorkoutEditor({
     [workoutId],
   );
 
+  // Last time's sets of each exercise, shown as hints: working sets and warm-ups apart.
   const previous = useMemo(() => {
-    const map = new Map<number, SetRow[]>();
+    const map = new Map<number, { working: SetRow[]; warmups: SetRow[] }>();
     for (const it of items) {
-      if (!map.has(it.exercise_id)) map.set(it.exercise_id, previousSets(it.exercise_id, workoutId));
+      if (!map.has(it.exercise_id)) {
+        map.set(it.exercise_id, {
+          working: previousSets(it.exercise_id, workoutId),
+          warmups: previousWarmups(it.exercise_id, workoutId),
+        });
+      }
     }
     return map;
   }, [items, workoutId]);
@@ -104,7 +111,7 @@ export function WorkoutEditor({
           key={item.id}
           item={item}
           sets={sets.filter((s) => s.item_id === item.id)}
-          previous={previous.get(item.exercise_id) ?? []}
+          previous={previous.get(item.exercise_id) ?? { working: [], warmups: [] }}
           canMoveUp={i > 0}
           canMoveDown={i < items.length - 1}
           onMove={(dir) => {
@@ -143,7 +150,7 @@ function ExerciseCard({
 }: {
   item: WorkoutItem;
   sets: SetRow[];
-  previous: SetRow[];
+  previous: { working: SetRow[]; warmups: SetRow[] };
   canMoveUp: boolean;
   canMoveDown: boolean;
   onMove: (dir: -1 | 1) => void;
@@ -243,8 +250,9 @@ function ExerciseCard({
 
         {sets.map((s, i) => {
           // Working sets are numbered 1..n after the warm-ups, and matched by that number
-          // with last session's working sets.
+          // with last session's working sets; warm-ups with last session's warm-ups.
           const n = working.indexOf(s);
+          const w = sets.filter((o) => o.warmup).indexOf(s);
           const joins = (o: SetRow | undefined) => s.done === 1 && o?.done === 1 && o.warmup === s.warmup;
           return (
           <SetRowView
@@ -253,7 +261,7 @@ function ExerciseCard({
             key={`${s.id}:${s.done_at ?? 0}`}
             set={s}
             number={n + 1}
-            prev={s.warmup ? undefined : previous[n]}
+            prev={s.warmup ? previous.warmups[w] : previous.working[n]}
             bodyweight={item.bodyweight === 1}
             // Done rows of the same kind next to each other form one highlighted block.
             joinTop={joins(sets[i - 1])}
@@ -368,7 +376,7 @@ function SetRowView({
         hitSlop={6}
         accessibilityLabel={set.warmup ? 'Riscaldamento' : `Serie ${number}`}
       >
-        <Text style={[styles.setNum, set.warmup ? styles.warmupNum : null]}>{set.warmup ? 'R' : number}</Text>
+        <Text style={[styles.setNum, set.warmup ? styles.warmupNum : null]}>{set.warmup ? 'W' : number}</Text>
       </Pressable>
       <Text style={[styles.prev, styles.cPrev]} numberOfLines={1}>
         {prevText}
@@ -445,7 +453,7 @@ const styles = themed(() => StyleSheet.create({
   joinTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   joinBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   setNum: { ...qText.callout, ...qFont('700'), color: C.ink, textAlign: 'center' },
-  // Warm-ups are marked "R" (riscaldamento), quieter than the working set numbers.
+  // Warm-ups are marked "W" (warm-up), quieter than the working set numbers.
   warmupNum: { color: C.inkMuted },
   prev: { ...qText.caption, color: C.inkMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
   input: {

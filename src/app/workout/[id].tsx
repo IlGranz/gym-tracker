@@ -92,7 +92,7 @@ export default function WorkoutDetailScreen() {
                   {itemSets.map((s) => (
                     <View key={s.id} style={styles.setRow}>
                       <Text style={[styles.setNum, s.warmup ? { color: C.inkMuted } : null]}>
-                        {s.warmup ? 'R' : itemSets.filter((o) => !o.warmup).indexOf(s) + 1}
+                        {s.warmup ? 'W' : itemSets.filter((o) => !o.warmup).indexOf(s) + 1}
                       </Text>
                       <Text style={styles.setText}>{fmtSet(s.weight, s.reps, s.rir)}</Text>
                     </View>
