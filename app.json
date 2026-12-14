@@ -24,7 +24,10 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.VIBRATE"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,6 +45,18 @@
       ],
       "expo-font",
       "./plugins/with-dev-variant"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1c048f0d-c85a-43ac-bc12-312a0e4a1516"
+      }
+    },
+    "owner": "ilgranzs-team",
+    "updates": {
+      "url": "https://u.expo.dev/1c048f0d-c85a-43ac-bc12-312a0e4a1516",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    }
   }
 }

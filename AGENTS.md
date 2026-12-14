@@ -64,9 +64,24 @@ adb install -r app/build/outputs/apk/release/app-release.apk
    - The **debug** variant is the dev build: a separate app, "Diario Palestra Dev" (`com.gymtracker.app.dev`), made by `plugins/with-dev-variant.js`. It installs next to the real app and has its own, empty database. The **release** variant is the real app, unchanged (expo-dev-client is disabled in release builds).
    - Build it only when native code changed: `./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a`, then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
    - For JS changes: start Metro (`preview_start` with name `metro`, i.e. `npx expo start`), run `adb reverse tcp:8081 tcp:8081`, and open the dev app; it loads the JS from Metro and reloads on save.
-   - Ship to the real app (release APK) only when the user wants the change for the gym.
+   - Ship to the real app only when the user wants the change for the gym, and for JS-only changes with EAS Update, not a new APK (see "Shipping updates" below).
 2. **Always pass `-PreactNativeArchitectures=arm64-v8a`** (see above). Do not edit `reactNativeArchitectures` in `android/gradle.properties`: that folder is generated.
 3. **Avoid `prebuild --clean` unless it is needed.** It deletes `android/` with its Gradle and CMake caches (and `local.properties`), so the next build starts from zero; builds on an existing `android/` reuse earlier work and are much faster. Run plain `npx expo prebuild --platform android` when `app.json`, icons or a newly added native dependency changed; use `--clean` only after removing a native dependency or when the generated project looks stale. Do not leave a shell sitting inside `android/` when running either (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
 4. **Gradle uses all 16 CPU threads by default**, so the PC is at 100% during a build. If the user is working on the PC meanwhile, add `--max-workers=8`: a bit slower, but the PC stays usable.
 
 The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before `prebuild --clean` and compare afterwards.
+
+Note: `npx expo prebuild --platform android` may still clear and regenerate `android/` (it did when `expo-updates` was added), so check the keystore after any prebuild, not only `--clean`.
+
+## Shipping updates (EAS Update)
+
+The release APK contains `expo-updates`, linked to the EAS project `@ilgranzs-team/gym-tracker` (owner and `updates.url` in `app.json`). It asks the `production` channel (`updates.requestHeaders` in `app.json`) for new JavaScript at every launch, downloads it in the background and runs it from the next start. The database on the phone is not touched by an update.
+
+- **JS-only change** (screens, styles, texts, logic): publish an update, no APK:
+  ```bash
+  npx eas-cli@latest update --channel production --environment production --message "<what changed>"
+  ```
+  In PowerShell use `npx.cmd`: script execution is disabled, so `npx` (npx.ps1) fails. On the phone, close and reopen the app twice: the first start downloads the update, the second runs it.
+- **Native change** (a new native dependency, native settings in `app.json`, icons, permissions, an SDK upgrade): raise `expo.version` and `android.versionCode` in `app.json`, then build and install a new release APK. `runtimeVersion` uses the `appVersion` policy, so the version keeps updates for the new native code away from older APKs. Never publish an update that needs native code the installed APK does not have.
+- The debug variant (the dev build) loads its JS from Metro and ignores updates.
+- Logging in to Expo (`eas login`) is the user's step; check with `npx eas-cli@latest whoami`.
