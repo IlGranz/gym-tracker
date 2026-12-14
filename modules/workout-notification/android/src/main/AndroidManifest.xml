@@ -20,5 +20,7 @@
     <receiver
       android:name="expo.modules.workoutnotification.WorkoutActionReceiver"
       android:exported="false" />
+    <!-- LauncherTrampolineActivity is declared by plugins/with-launcher-icons.js:
+         it must come before the <activity-alias> that point at it. -->
   </application>
 </manifest>

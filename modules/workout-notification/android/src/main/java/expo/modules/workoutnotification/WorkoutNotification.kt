@@ -124,9 +124,13 @@ object WorkoutNotification {
       handler.removeCallbacks(tick)
       stopService(context)
       NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
-    } else if (load(context) != null) {
-      startService(context)
-      render(context)
+    } else {
+      val workout = load(context) != null
+      if (workout) {
+        startService(context)
+        render(context)
+      }
+      LauncherIcon.apply(context, workout)
     }
   }
 
