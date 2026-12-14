@@ -17,11 +17,16 @@ npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — re
 npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
+npm test                    # unit tests (Jest)
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run lint, typecheck and `npm test` before declaring any task done.
+
+### Unit tests
+
+Tests live in `__tests__` folders next to the code (`src/lib/__tests__/`), never in `src/app/`, where every file is a route. In tests, `expo-sqlite` is replaced by `test/sqlite-node.ts`, an in-memory database on Node's built-in SQLite, so tests run the app's real migrations, seed data and queries: call `freshDb()` from `test/helpers.ts` in `beforeEach`, and use `logWorkout()` to write finished workouts. Add a test when changing the logic in `src/lib/` (database, stats, import, Sheets rows). Modules that need native code (notifications, `timer.ts`, `workoutLive.ts`) are not covered.
 
 ## Navigation & Routing
 
