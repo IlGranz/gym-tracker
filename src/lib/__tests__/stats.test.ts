@@ -1,0 +1,142 @@
+import { exerciseId, freshDb, local, logWorkout } from '../../../test/helpers';
+import { db } from '../db';
+import { computeRecords, detectPRs, e1rm, exerciseSessions, listWorkoutSummaries, type HistorySet } from '../stats';
+
+describe('e1rm', () => {
+  it('uses the Epley formula on reps to failure (reps + RIR)', () => {
+    expect(e1rm(100, 5, 0)).toBeCloseTo(100 * (1 + 5 / 30));
+    expect(e1rm(100, 5, 2)).toBeCloseTo(100 * (1 + 7 / 30));
+    expect(e1rm(100, 5, null)).toBeCloseTo(e1rm(100, 5, 0)!);
+  });
+
+  it('returns the weight itself for a true single', () => {
+    expect(e1rm(140, 1, 0)).toBe(140);
+  });
+
+  it('ignores a negative RIR', () => {
+    expect(e1rm(100, 5, -1)).toBeCloseTo(e1rm(100, 5, 0)!);
+  });
+
+  it('returns null without a weight or reps', () => {
+    expect(e1rm(null, 5, 0)).toBeNull();
+    expect(e1rm(0, 5, 0)).toBeNull();
+    expect(e1rm(100, 0, 0)).toBeNull();
+    expect(e1rm(100, null, 0)).toBeNull();
+  });
+});
+
+describe('computeRecords', () => {
+  const set = (set_id: number, weight: number | null, reps: number | null, rir: number | null = 0): HistorySet => ({
+    set_id,
+    workout_id: 1,
+    started_at: 0,
+    idx: set_id,
+    weight,
+    reps,
+    rir,
+  });
+
+  it('finds each record in the set that holds it', () => {
+    const rec = computeRecords([set(1, 100, 5), set(2, 110, 1), set(3, 80, 12), set(4, 90, 8, 2)]);
+    expect(rec.maxWeight?.set.set_id).toBe(2);
+    expect(rec.maxReps?.set.set_id).toBe(3);
+    expect(rec.bestSetVolume).toMatchObject({ value: 960, set: { set_id: 3 } });
+    // 90 × (1 + 10/30) = 120 beats 80 × (1 + 12/30) = 112 and 100 × (1 + 5/30) ≈ 116.7.
+    expect(rec.bestE1rm?.set.set_id).toBe(4);
+    expect(rec.bestE1rm?.value).toBeCloseTo(120);
+  });
+
+  it('keeps the first set on a tie', () => {
+    const rec = computeRecords([set(1, 100, 5), set(2, 100, 5)]);
+    expect(rec.maxWeight?.set.set_id).toBe(1);
+  });
+
+  it('has no weight records for body-weight sets without extra load', () => {
+    const rec = computeRecords([set(1, null, 10), set(2, 0, 12)]);
+    expect(rec.maxWeight).toBeUndefined();
+    expect(rec.bestE1rm).toBeUndefined();
+    expect(rec.maxReps?.value).toBe(12);
+  });
+
+  it('is empty with no sets', () => {
+    expect(computeRecords([])).toEqual({});
+  });
+});
+
+describe('with the database', () => {
+  beforeEach(freshDb);
+
+  const lastSetId = () => db.getFirstSync<{ id: number }>('SELECT MAX(id) AS id FROM sets')!.id;
+
+  describe('listWorkoutSummaries', () => {
+    it('counts only completed working sets and skips unfinished workouts', () => {
+      logWorkout(local(2026, 12, 1), [
+        {
+          exercise: 'Panca piana',
+          sets: [{ weight: 40, reps: 10, warmup: true }, { weight: 80, reps: 5 }, { weight: 80, reps: 4 }, { weight: 80, reps: 3, done: false }],
+        },
+        { exercise: 'Trazioni', bodyweight: true, sets: [{ reps: 8 }] },
+      ]);
+      logWorkout(local(2026, 12, 3), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5 }] }], { ended: null });
+
+      const summaries = listWorkoutSummaries();
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0]).toMatchObject({ exercises: 2, sets: 3, volume: 80 * 5 + 80 * 4 });
+    });
+  });
+
+  describe('exerciseSessions', () => {
+    it('groups sets by workout with the best e1RM of each', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5, rir: 0 }, { weight: 85, reps: 3, rir: 0 }] }]);
+      logWorkout(local(2026, 12, 4), [{ exercise: 'Panca piana', sets: [{ weight: 82.5, reps: 5, rir: 1 }] }]);
+
+      const sessions = exerciseSessions(exerciseId('Panca piana'));
+      expect(sessions.map((s) => s.sets.length)).toEqual([2, 1]);
+      // 85 × 3 (≈ 93.5) beats 80 × 5 (≈ 93.3).
+      expect(sessions[0].bestE1rm).toBeCloseTo(85 * (1 + 3 / 30));
+      expect(sessions[1].bestE1rm).toBeCloseTo(82.5 * (1 + 6 / 30));
+      expect(sessions[0].maxReps).toBe(5);
+    });
+  });
+
+  describe('detectPRs', () => {
+    it('reports nothing in the first workout of an exercise', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5 }, { weight: 90, reps: 5 }] }]);
+      expect(detectPRs(lastSetId())).toEqual([]);
+    });
+
+    it('reports a heavier weight and a better estimated 1RM', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5, rir: 0 }] }]);
+      logWorkout(local(2026, 12, 4), [{ exercise: 'Panca piana', sets: [{ weight: 85, reps: 5, rir: 0 }] }]);
+
+      expect(detectPRs(lastSetId())).toEqual([
+        { label: 'Peso massimo', value: '85 kg' },
+        { label: '1RM stimato', value: '99.2 kg' },
+      ]);
+    });
+
+    it('ignores warm-ups, both as records and as the set checked', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5, rir: 0 }] }]);
+      logWorkout(local(2026, 12, 4), [{ exercise: 'Panca piana', sets: [{ weight: 100, reps: 5, warmup: true }] }]);
+      expect(detectPRs(lastSetId())).toEqual([]);
+    });
+
+    it('reports rep records only for body-weight exercises', () => {
+      logWorkout(local(2026, 12, 1), [
+        { exercise: 'Trazioni', bodyweight: true, sets: [{ reps: 8 }] },
+        { exercise: 'Leg extension', sets: [{ weight: 50, reps: 10, rir: 2 }] },
+      ]);
+      logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ reps: 10 }] }]);
+      expect(detectPRs(lastSetId())).toEqual([{ label: 'Ripetizioni massime', value: '10' }]);
+
+      logWorkout(local(2026, 12, 6), [{ exercise: 'Leg extension', sets: [{ weight: 40, reps: 15, rir: 2 }] }]);
+      expect(detectPRs(lastSetId()).map((h) => h.label)).not.toContain('Ripetizioni massime');
+    });
+
+    it('calls extra load on body-weight exercises "Zavorra massima"', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 5, reps: 8 }] }]);
+      logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 10, reps: 6 }] }]);
+      expect(detectPRs(lastSetId())[0]).toEqual({ label: 'Zavorra massima', value: '10 kg' });
+    });
+  });
+});
