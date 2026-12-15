@@ -32,7 +32,7 @@ import {
   workoutRows,
 } from '../../lib/sheets';
 import { APP_THEMES, C, R, S, setAppTheme, themed, useAppTheme } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSegment, QStepper, QSwitch, qTabBarSpace, qText, QToast, QUnfold, useQ } from 'quiete';
+import { QBreathe, QField, QHapticTester, QLoadingButton, QSegment, QStepper, QSwitch, qTabBarSpace, qText, QToast, QUnfold, useQ } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function SettingsScreen() {
@@ -175,6 +175,12 @@ export default function SettingsScreen() {
             </View>
             <QSwitch label="Vibrazione" value={hapticsOn} onValueChange={setHapticsEnabled} />
           </View>
+          <QUnfold show={hapticsOn}>
+            <View style={{ gap: S[2], paddingTop: S[2] }}>
+              <Muted>Prova le intensità</Muted>
+              <QHapticTester />
+            </View>
+          </QUnfold>
         </Card>
 
         <SectionTitle>Aspetto</SectionTitle>

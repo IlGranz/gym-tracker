@@ -150,7 +150,12 @@ export default function WorkoutScreen() {
     if (hits.length === 0) return;
     // The outcome of the set's tap: a record.
     haptic('success');
-    setPr({ event: ++recordEvent.current, exercise: info.item.name, hits, origin: info.origin });
+    // A new record for the exercise whose banner is still up updates it in place (its value
+    // settles); any other record opens a banner of its own, with its own flight.
+    const event = ++recordEvent.current;
+    setPr((cur) => (cur && cur.exercise === info.item.name
+      ? { ...cur, hits }
+      : { event, exercise: info.item.name, hits, origin: info.origin }));
   };
 
   return (

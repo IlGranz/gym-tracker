@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   cancelAnimation, Easing, FadeOut, useAnimatedStyle, useDerivedValue, useSharedValue,
   withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { qText, qTokens, useQ, type QViewRef } from 'quiete';
+import { qEase, qText, qTokens, useQ, type QViewRef } from 'quiete';
 import { quiete } from 'quiete/tokens';
 import { C, clay, getAppTheme, R, S, themed, useAppTheme, type AppThemeName } from '../lib/theme';
 import type { PRHit } from '../lib/stats';
@@ -290,6 +290,19 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
     };
   });
   const [first, ...more] = hits;
+  // A value updated while the banner is already up (a higher record for the same exercise)
+  // settles: a short rise and fade-in on a wrapper, so the banner's own motion is untouched.
+  const settle = useSharedValue(1);
+  const shownKey = first.label + first.value;
+  const shown = useRef(shownKey);
+  useEffect(() => {
+    if (shown.current === shownKey) return;
+    shown.current = shownKey;
+    if (reduce) return;
+    settle.set(0);
+    settle.set(withTiming(1, { duration: qTokens.duration.quick, easing: qEase.soft }));
+  }, [shownKey, reduce, settle]);
+  const settled = useAnimatedStyle(() => ({ opacity: 0.5 + 0.5 * settle.value, transform: [{ translateY: 5 * (1 - settle.value) }] }));
   const label = hits.map(hit => hit.label + ' ' + hit.value).join(', ');
   return (
     <View pointerEvents="box-none" ref={layer} collapsable={false} style={StyleSheet.absoluteFill}>
@@ -313,7 +326,7 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
                 <Ionicons name="trophy-outline" size={15} color={tone.light} />
                 <Text style={styles.eyebrow}>Nuovo record</Text>
               </View>
-              <Animated.Text style={[styles.value, score]}>{first.value}</Animated.Text>
+              <Animated.View style={settled}><Animated.Text style={[styles.value, score]}>{first.value}</Animated.Text></Animated.View>
               <Text style={styles.exercise}>{exercise} <Text style={styles.meta}>· {first.label}</Text></Text>
               {more.map(hit => <Text style={styles.meta} key={hit.label}>{hit.label} · {hit.value}</Text>)}
             </View>

@@ -204,6 +204,14 @@ function ExerciseCardView({ item, sets, previous, canMoveUp, canMoveDown, onMove
   const [initialIds] = useState(() => new Set(sets.map((s) => s.id)));
   const working = sets.filter((s) => !s.warmup);
   const allDone = working.length > 0 && working.every((s) => s.done);
+  // A finished exercise is an important completion: a firm haptic when it becomes finished
+  // (not when the card first appears already finished). Quiete drops it if the record's
+  // success, or the set's tap, just played.
+  const wasDone = useRef(allDone);
+  useEffect(() => {
+    if (allDone && !wasDone.current) haptic('success');
+    wasDone.current = allDone;
+  }, [allDone, haptic]);
 
   const remove = () => {
     setMenuOpen(false);

@@ -11,8 +11,8 @@ import { fmtAgo } from '../../lib/format';
 import { lastWorkoutByRoutine, listRoutinesWithSizes, nextRoutineId, startWorkout } from '../../lib/repo';
 import { weeklyStreak } from '../../lib/stats';
 import { useFreshData } from '../../lib/useFreshData';
-import { C, routineColor, S, themed } from '../../lib/theme';
-import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
+import { C, R, routineColor, S, themed } from '../../lib/theme';
+import { QButton, QSheet, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 const SHOW_STREAK = false;
@@ -21,7 +21,7 @@ function load() {
   return {
     routines: listRoutinesWithSizes(),
     lastDone: lastWorkoutByRoutine(),
-    // The routine after the last one done gets a faint halo: it is the one to do today.
+    // The routine after the last one done is the one to do today: marked "Prossima", with the primary button.
     nextId: nextRoutineId(),
     // The weekly streak line is hidden for now (owner's request, 2026-12-15): an open point to revisit.
     streak: SHOW_STREAK ? weeklyStreak() : 0,
@@ -60,29 +60,30 @@ export default function HomeScreen() {
       <View style={{ gap: S[4] }}>
         {routines.map((r, i) => {
           const last = lastDone.get(r.id);
+          const isNext = r.id === nextId;
           return (
             <Animated.View key={r.id} entering={breath(i)}>
-              <QHalo on={r.id === nextId}>
               <Card>
                 <View style={styles.nameRow}>
                   <View style={[styles.dot, { backgroundColor: routineColor(r.position) }]} />
                   <Text style={styles.routineName}>{r.name}</Text>
+                  {isNext ? <Text style={styles.nextTag}>Prossima</Text> : null}
                 </View>
                 <Muted>
                   {r.exercises} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
                 </Muted>
                 <QButton
                   label="Inizia"
-                  variant="ghost"
+                  // The next routine gets the screen's one filled button; the others stay quiet.
+                  variant={isNext ? 'primary' : 'ghost'}
                   // Starting a workout is a weighty action, whatever the button looks like.
                   haptic="medium"
                   block
                   icon={(c) => <Ionicons name="play" size={20} color={c} />}
-                  style={styles.start}
+                  style={isNext ? styles.startNext : styles.start}
                   onPress={() => start(r.id)}
                 />
               </Card>
-              </QHalo>
             </Animated.View>
           );
         })}
@@ -131,6 +132,8 @@ const styles = themed(() => StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  // Plain tokens: the accent's own ink on its soft tint.
+  nextTag: { ...qText.label, color: C.accentInk, backgroundColor: C.accentSoft, paddingHorizontal: S[2], paddingVertical: 2, borderRadius: R.full, overflow: 'hidden', marginLeft: 'auto' },
   sheet: { gap: S[4], paddingBottom: S[2] },
   sheetTitle: { ...qText.title2, color: C.ink },
   sheetText: { ...qText.body, color: C.inkMuted },
@@ -138,5 +141,6 @@ const styles = themed(() => StyleSheet.create({
   // A quiet soft-accent pill with accent text (the ghost variant's color), so the
   // grey cards do not all carry a filled accent button.
   // The full clay shadow: QButton splits it into drop shadow and inset layer.
+  startNext: { marginTop: S[4] },
   start: { marginTop: S[4], backgroundColor: C.accentSoft, boxShadow: C.shadowClaySm },
 }));
