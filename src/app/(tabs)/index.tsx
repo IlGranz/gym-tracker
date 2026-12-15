@@ -14,6 +14,8 @@ import { C, routineColor, S, themed } from '../../lib/theme';
 import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
+const SHOW_STREAK = false;
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
@@ -31,7 +33,8 @@ export default function HomeScreen() {
   const lastDone = lastWorkoutByRoutine();
   // The routine after the last one done gets a faint halo: it is the one to do today.
   const nextId = nextRoutineId();
-  const streak = weeklyStreak();
+  // The weekly streak line is hidden for now (owner's request, 2026-12-15): an open point to revisit.
+  const streak = SHOW_STREAK ? weeklyStreak() : 0;
   void version;
 
   const start = (routineId: number | null) => {
