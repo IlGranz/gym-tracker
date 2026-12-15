@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
+import { GymEmpty } from '../../components/GymMascot';
 import { LineChart } from '../../components/LineChart';
 import { Card, Muted, Placeholder, SectionTitle } from '../../components/ui';
 import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
@@ -59,7 +60,7 @@ export default function ExerciseScreen() {
 
       <SectionTitle>Storico</SectionTitle>
       {sessions.length === 0 ? (
-        <Muted>Nessuna serie completata.</Muted>
+        <GymEmpty variant="pose" title="Nessuna serie completata" text="Quando ne completi una la trovi qui." />
       ) : (
         <View style={{ gap: S[4] }}>
           {[...sessions].reverse().map((s) => (

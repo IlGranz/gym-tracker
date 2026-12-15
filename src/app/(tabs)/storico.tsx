@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Calendar } from '../../components/Calendar';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
-import { breath, Card, Muted, SectionTitle } from '../../components/ui';
+import { breath, Card, SectionTitle } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
@@ -65,7 +65,11 @@ export default function HistoryScreen() {
       {workouts.length === 0 && !selected ? (
         <GymEmpty variant="storico" title="Nessun allenamento salvato" text="Salva il tuo primo allenamento per ritrovarlo sul calendario." />
       ) : shown.length === 0 ? (
-        <Muted>{selected ? 'Nessun allenamento in questo giorno.' : 'Nessun allenamento in questo mese.'}</Muted>
+        <GymEmpty
+          variant="storico"
+          title={selected ? 'Nessun allenamento in questo giorno' : 'Nessun allenamento in questo mese'}
+          text={selected ? 'Scegli un altro giorno sul calendario.' : 'Scorri i mesi per ritrovare gli altri.'}
+        />
       ) : (
         <View style={{ gap: S[4] }}>
           {shown.map((w, i) => (

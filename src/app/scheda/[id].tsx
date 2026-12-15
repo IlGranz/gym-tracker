@@ -1,3 +1,4 @@
+import { GymEmpty } from '../../components/GymMascot';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -74,6 +75,7 @@ export default function RoutineEditorScreen() {
           {items.length} esercizi · {totalSets} serie
         </Muted>
 
+        {items.length === 0 ? <GymEmpty variant="pose" pose="welcome" title="Nessun esercizio" text="Aggiungi il primo qui sotto." /> : null}
         <View style={{ gap: S[4] }}>
           {items.map((item, i) => (
             <ItemCard

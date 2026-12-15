@@ -11,14 +11,23 @@ const art = {
   storicoGiallo: require('../../assets/empty/gym-storico-giallo.png'),
 };
 
-type Variant = 'schede' | 'record' | 'storico';
-const WIDTH = { schede: 166, record: 154, storico: 98 };
+// Poses (1024 px, square) for the places that have no dedicated illustration: search without
+// results, a list that is only empty for now.
+const poses = {
+  idle: require('../../assets/poses/weights-idle.png'),
+  welcome: require('../../assets/poses/weights-welcome.png'),
+  focused: require('../../assets/poses/weights-focused.png'),
+  attention: require('../../assets/poses/weights-attention.png'),
+};
 
-export function GymEmpty({ title, text, variant }: { title: string; text: string; variant: Variant }) {
+type Variant = 'schede' | 'record' | 'storico' | 'pose';
+const WIDTH = { schede: 166, record: 154, storico: 98, pose: 96 };
+
+export function GymEmpty({ title, text, variant, pose = 'idle' }: { title: string; text?: string; variant: Variant; pose?: keyof typeof poses }) {
   const theme = useAppTheme();
   const { width: screenWidth, fontScale } = useWindowDimensions();
-  const source = variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
-  const image = <Image accessible={false} importantForAccessibility="no" resizeMode="contain" source={source} style={{ width: WIDTH[variant], aspectRatio: 4 / 3 }} />;
+  const source = variant === 'pose' ? poses[pose] : variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
+  const image = <Image accessible={false} importantForAccessibility="no" resizeMode="contain" source={source} style={{ width: WIDTH[variant], height: variant === 'pose' ? WIDTH[variant] : WIDTH[variant] * 0.75, maxWidth: '100%' }} />;
 
   if (variant === 'storico') {
     // Mascot on the left, texts on the right; narrow screens or large system text stack them.
@@ -28,7 +37,7 @@ export function GymEmpty({ title, text, variant }: { title: string; text: string
         {image}
         <View style={stacked ? styles.textStacked : styles.textRow}>
           <Text accessibilityRole="header" style={[styles.title, styles.titleSmall, !stacked && styles.left]}>{title}</Text>
-          <Text style={[styles.body, styles.bodySmall, !stacked && styles.left]}>{text}</Text>
+          {text ? <Text style={[styles.body, styles.bodySmall, !stacked && styles.left]}>{text}</Text> : null}
         </View>
       </View>
     );
@@ -37,7 +46,7 @@ export function GymEmpty({ title, text, variant }: { title: string; text: string
     <View style={styles.empty}>
       {image}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{text}</Text>
+      {text ? <Text style={styles.body}>{text}</Text> : null}
     </View>
   );
 }

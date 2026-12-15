@@ -1,3 +1,4 @@
+import { GymEmpty } from './GymMascot';
 import { useMemo, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -55,6 +56,7 @@ export function ExercisePicker({
               </Pressable>
             ) : undefined
           }
+          ListEmptyComponent={q ? <GymEmpty variant="pose" pose="focused" title="Nessun esercizio con questo nome" text="Puoi crearlo con il pulsante qui sopra." /> : undefined}
           renderItem={({ item }) => (
             <Pressable style={styles.row} onPress={() => pick(item.id)}>
               <Text style={styles.name}>{item.name}</Text>

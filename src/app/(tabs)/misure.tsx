@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
+import { GymEmpty } from '../../components/GymMascot';
 import { LineChart } from '../../components/LineChart';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { Card, Muted, SectionTitle } from '../../components/ui';
@@ -219,7 +220,7 @@ export default function MeasurementsScreen() {
         keyExtractor={keyOf}
         renderItem={renderItem}
         ListHeaderComponent={header}
-        ListEmptyComponent={<Muted>Nessuna misura salvata.</Muted>}
+        ListEmptyComponent={<GymEmpty variant="pose" pose="welcome" title="Nessuna misura salvata" text="Aggiungi la prima qui sopra." />}
         ListFooterComponent={
           list.length > 0 ? <Muted style={{ marginTop: S[4] }}>Tocca per modificare, tieni premuto per eliminare.</Muted> : undefined
         }
