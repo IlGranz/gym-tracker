@@ -6,7 +6,7 @@ import { showAlert } from '../../lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
-import { Button, Muted, Placeholder, type IconName } from '../../components/ui';
+import { Button, Muted, Placeholder } from '../../components/ui';
 import { fmtRest } from '../../lib/format';
 import {
   addRoutineItem,
@@ -18,8 +18,8 @@ import {
   routineItems,
   updateRoutineItem,
 } from '../../lib/repo';
-import { C, clay, clayInset, R, S, themed } from '../../lib/theme';
-import { QClayInset, QCard, QDeleteButton, QField, QPressable, qFont, qText } from 'quiete';
+import { C, R, S, themed } from '../../lib/theme';
+import { QCard, QDeleteButton, QField, QIconButton, QStepper, qFont, qText } from 'quiete';
 import type { RoutineItem } from '../../lib/types';
 import { useTopBarSpace } from '../../components/AppHeader';
 
@@ -150,19 +150,22 @@ function ItemCard({
         <Text style={styles.exName} numberOfLines={1}>
           {item.name}
         </Text>
-        <SmallBtn icon="arrow-up" label="Sposta su" disabled={!canMoveUp} onPress={() => onMove(-1)} />
-        <SmallBtn icon="arrow-down" label="Sposta giù" disabled={!canMoveDown} onPress={() => onMove(1)} />
-        <SmallBtn icon="close" label="Rimuovi" danger onPress={onRemove} />
+        <QIconButton icon={(c, size) => <Ionicons name="arrow-up" size={size} color={c} />} label="Sposta su" disabled={!canMoveUp} onPress={() => onMove(-1)} />
+        <QIconButton icon={(c, size) => <Ionicons name="arrow-down" size={size} color={c} />} label="Sposta giù" disabled={!canMoveDown} onPress={() => onMove(1)} />
+        <QIconButton icon="close" label="Rimuovi" color={C.danger} onPress={onRemove} />
       </View>
 
       <View style={styles.controls}>
         <View style={styles.control}>
           <Text style={styles.controlLabel}>Serie</Text>
-          <View style={styles.stepper}>
-            <SmallBtn icon="remove" label="Meno serie" disabled={item.sets <= 1} onPress={() => onChange({ sets: item.sets - 1 })} />
-            <Text style={styles.stepValue}>{item.sets}</Text>
-            <SmallBtn icon="add" label="Più serie" onPress={() => onChange({ sets: item.sets + 1 })} />
-          </View>
+          <QStepper
+            value={item.sets}
+            min={1}
+            label="serie"
+            minusLabel="Meno serie"
+            plusLabel="Più serie"
+            onChange={(sets) => onChange({ sets })}
+          />
         </View>
 
         <View style={styles.control}>
@@ -185,40 +188,19 @@ function ItemCard({
 
         <View style={styles.control}>
           <Text style={styles.controlLabel}>Recupero</Text>
-          <View style={styles.stepper}>
-            <SmallBtn
-              icon="remove"
-              label="Meno recupero"
-              disabled={item.rest_sec <= MIN_REST}
-              onPress={() => onChange({ rest_sec: Math.max(MIN_REST, item.rest_sec - REST_STEP) })}
-            />
-            <Text style={[styles.stepValue, { minWidth: 88 }]}>{fmtRest(item.rest_sec)}</Text>
-            <SmallBtn icon="add" label="Più recupero" onPress={() => onChange({ rest_sec: item.rest_sec + REST_STEP })} />
-          </View>
+          <QStepper
+            value={item.rest_sec}
+            min={MIN_REST}
+            step={REST_STEP}
+            format={fmtRest}
+            label="recupero"
+            minusLabel="Meno recupero"
+            plusLabel="Più recupero"
+            onChange={(rest_sec) => onChange({ rest_sec })}
+          />
         </View>
       </View>
     </QCard>
-  );
-}
-
-function SmallBtn({
-  icon,
-  label,
-  onPress,
-  disabled,
-  danger,
-}: {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <QPressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.smallBtn, disabled ? styles.disabled : clay.sm]}>
-      {disabled ? null : <QClayInset shadow={clayInset.sm} radius={R.full} />}
-      <Ionicons name={icon} size={20} color={danger ? C.danger : C.ink} />
-    </QPressable>
   );
 }
 
@@ -229,8 +211,6 @@ const styles = themed(() => StyleSheet.create({
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: S[4] },
   control: { gap: S[1] },
   controlLabel: { ...qText.label, color: C.inkMuted, textTransform: 'uppercase' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
-  stepValue: { ...qText.headline, ...qFont('800'), color: C.ink, minWidth: 22, textAlign: 'center', fontVariant: ['tabular-nums'] },
   rirInput: {
     ...qText.body,
     ...qFont('600'),
@@ -244,14 +224,5 @@ const styles = themed(() => StyleSheet.create({
     minWidth: 80,
     textAlign: 'center',
   },
-  smallBtn: {
-    backgroundColor: C.surfaceRaised,
-    borderRadius: R.full,
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: { opacity: 0.4 },
   delete: { alignItems: 'center', gap: S[3], marginTop: S[5] },
 }));

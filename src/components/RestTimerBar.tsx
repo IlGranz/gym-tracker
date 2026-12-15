@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fmtClock } from '../lib/format';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { adjustRest, stopRest, useNow, useRestTimer } from '../lib/timer';
-import { QButton, QClayInset, qText } from 'quiete';
+import { QButton, QClayInset, QUnfold, qText } from 'quiete';
 
 /** How long the "rest finished" state stays visible before the bar hides. */
 const FINISHED_LINGER_MS = 4000;
@@ -43,15 +43,15 @@ export function RestTimerBar() {
           ) : (
             <Text style={styles.time}>{fmtClock(Math.ceil(remaining))}</Text>
           )}
-          {timer.label && (
-            <Text style={styles.label} numberOfLines={1}>
-              Prossima: {timer.label}
-            </Text>
-          )}
         </View>
         <QButton label="+15" small variant="soft" onPress={() => adjustRest(15)} />
         <QButton label={finished ? 'OK' : 'Salta'} small variant="ghost" onPress={stopRest} />
       </View>
+      <QUnfold show={!!timer.label} style={{ paddingTop: S[2], alignItems: 'center' }}>
+        <Text style={styles.label} numberOfLines={1}>
+          Prossima: {timer.label}
+        </Text>
+      </QUnfold>
     </View>
   );
 }
@@ -75,5 +75,5 @@ const styles = themed(() => StyleSheet.create({
   time: { ...qText.numberMd, fontSize: 32, lineHeight: 36, color: C.ink, fontVariant: ['tabular-nums'] },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 36 },
   doneText: { ...qText.headline, color: C.success },
-  label: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
+  label: { ...qText.caption, color: C.inkMuted },
 }));

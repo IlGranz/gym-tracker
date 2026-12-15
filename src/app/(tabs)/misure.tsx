@@ -191,6 +191,7 @@ export default function MeasurementsScreen() {
         <View style={{ marginTop: S[4] }}>
           <QLoadingButton
             label="Salva misure"
+            block
             doneText={`Misure del ${fmtShortDate(keyToTs(date))} salvate.`}
             onPress={save}
           />

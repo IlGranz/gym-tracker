@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
 import { Button, Card, Muted } from '../components/ui';
 import { createRoutine, listRoutines, moveRoutine, routineItems } from '../lib/repo';
-import { C, clay, clayInset, R, routineColor, S, themed } from '../lib/theme';
-import { QClayInset, QPressable, qText, useQ } from 'quiete';
+import { C, routineColor, S, themed } from '../lib/theme';
+import { QIconButton, qText, useQ } from 'quiete';
 import { useTopBarSpace } from '../components/AppHeader';
 
 function load() {
@@ -50,8 +50,8 @@ export default function RoutinesScreen() {
               {r.exercises} esercizi · {r.sets} serie
             </Muted>
           </Pressable>
-          <ArrowButton icon="arrow-up" label="Sposta su" disabled={i === 0} onPress={() => move(r.id, -1)} />
-          <ArrowButton icon="arrow-down" label="Sposta giù" disabled={i === routines.length - 1} onPress={() => move(r.id, 1)} />
+          <QIconButton icon={(c, size) => <Ionicons name="arrow-up" size={size} color={c} />} label="Sposta su" disabled={i === 0} onPress={() => move(r.id, -1)} />
+          <QIconButton icon={(c, size) => <Ionicons name="arrow-down" size={size} color={c} />} label="Sposta giù" disabled={i === routines.length - 1} onPress={() => move(r.id, 1)} />
         </Card>
       ))}
       <Button title="Nuova scheda" icon="add" variant="secondary" onPress={create} style={{ marginTop: S[2] }} />
@@ -62,39 +62,10 @@ export default function RoutinesScreen() {
   );
 }
 
-/** A small round clay button with an arrow, for reordering. */
-function ArrowButton({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: 'arrow-up' | 'arrow-down';
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <QPressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.arrowBtn, disabled ? styles.disabled : clay.sm]}>
-      {disabled ? null : <QClayInset shadow={clayInset.sm} radius={R.full} />}
-      <Ionicons name={icon} size={20} color={C.ink} />
-    </QPressable>
-  );
-}
-
 const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6], gap: S[4] },
   item: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   name: { ...qText.headline, color: C.ink, flexShrink: 1 },
-  arrowBtn: {
-    backgroundColor: C.surfaceRaised,
-    borderRadius: R.full,
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabled: { opacity: 0.4 },
 }));

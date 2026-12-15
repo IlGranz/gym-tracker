@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ComponentProps, ReactNode } from 'react';
+import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { FadeInDown } from 'react-native-reanimated';
 import { C, S, themed } from '../lib/theme';
-import { QButton, QCard, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
+import { QButton, QCard, QEmpty, QLabel, QUnfold, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
 
 /** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
 export const breath = (i: number) =>
@@ -84,9 +84,21 @@ export function Card({
   );
 }
 
-/** Group label, in Quiete's uppercase `label` style. */
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text style={styles.sectionTitle}>{children}</Text>;
+/** Opens a row added while its list is on screen (a new set, a new exercise) with Quiete's Unfold: its room grows from 0
+ *  and the row slides down and fades in, so the card grows smoothly instead of jumping. */
+export function UnfoldIn({ children }: { children: ReactNode }) {
+  const [show, setShow] = useState(false);
+  // Open on the next frame, so the row first mounts closed and the Unfold has something to play.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShow(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <QUnfold show={show}>{children}</QUnfold>;
+}
+
+/** Group label: Quiete's QLabel with the app's section margins. */
+export function SectionTitle({ children }: { children: string }) {
+  return <QLabel style={styles.sectionTitle}>{children}</QLabel>;
 }
 
 export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
@@ -96,21 +108,16 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
 export function Placeholder({ title, text }: { title: string; text: string }) {
   return (
     <View style={styles.placeholder}>
-      <Text style={styles.placeholderTitle}>{title}</Text>
-      <Muted style={{ textAlign: 'center' }}>{text}</Muted>
+      <QEmpty title={title} text={text} />
     </View>
   );
 }
 
 export const styles = themed(() => StyleSheet.create({
   sectionTitle: {
-    ...qText.label,
-    color: C.inkMuted,
-    textTransform: 'uppercase',
     marginTop: S[6],
     marginBottom: S[3],
   },
   muted: { ...qText.caption, color: C.inkMuted },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: S[6], gap: S[2], backgroundColor: C.bg },
-  placeholderTitle: { ...qText.title2, color: C.ink, textAlign: 'center' },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
 }));

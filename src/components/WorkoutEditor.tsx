@@ -18,13 +18,13 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
-import { C, clay, clayInset, R, S, themed } from '../lib/theme';
+import { C, R, S, themed } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { RecordOrigin } from '../lib/recordMotion';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, QUnfold, qFont, qText, useQ, type QViewRef } from 'quiete';
-import { Button } from './ui';
+import { QButton, QCard, QCheck, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText, useQ, type QViewRef } from 'quiete';
+import { Button, UnfoldIn } from './ui';
 
 export type SetCompletedInfo = {
   /** Where the tapped check was on screen, for the record banner's spark. */
@@ -296,18 +296,6 @@ function ExerciseCard({
   );
 }
 
-/** Opens a set added while its card is on screen with Quiete's Unfold: its room grows from 0
- *  and the row slides down and fades in, so the card grows smoothly instead of jumping. */
-function UnfoldIn({ children }: { children: ReactNode }) {
-  const [show, setShow] = useState(false);
-  // Open on the next frame, so the row first mounts closed and the Unfold has something to play.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setShow(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return <QUnfold show={show}>{children}</QUnfold>;
-}
-
 function SetRowView({
   set,
   number,
@@ -448,10 +436,10 @@ function SetRowView({
         <QPressable
           onPress={toggle}
           accessibilityLabel={done ? 'Serie completata' : 'Completa la serie'}
-          style={[styles.check, done ? styles.checkDone : clay.sm]}
+          accessibilityRole="checkbox"
+          style={styles.check}
         >
-          <QClayInset shadow={done ? clayInset.pressed : clayInset.sm} radius={R.full} />
-          <Ionicons name="checkmark" size={20} color={done ? C.accentInk : C.inkMuted} />
+          <QCheck on={done} />
         </QPressable>
       </View>
     </View>
@@ -496,12 +484,9 @@ const styles = themed(() => StyleSheet.create({
   check: {
     width: 40,
     height: 40,
-    borderRadius: R.full,
-    backgroundColor: C.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkDone: { backgroundColor: C.accentSoft, ...clay.pressed },
   cSet: { width: 32 },
   cPrev: { flex: 1 },
   cKg: { width: 58 },

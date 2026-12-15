@@ -4,7 +4,7 @@ import { ComponentProps, Fragment } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { C, useAppTheme } from '../../lib/theme';
-import { QFloatingTabBar, type QTabItem } from 'quiete';
+import { QFloatingTabBar, useQTransitions, type QTabItem } from 'quiete';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -42,6 +42,7 @@ function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabB
 
 export default function TabsLayout() {
   const themeName = useAppTheme();
+  const { tabs } = useQTransitions();
   return (
     <Tabs
       tabBar={(props) => <QuieteTabBar {...props} />}
@@ -51,6 +52,7 @@ export default function TabsLayout() {
         route.name === 'altro' ? children : <Fragment key={themeName}>{children}</Fragment>
       }
       screenOptions={{
+        ...tabs,
         // The same Quiete top bar as the stack screens, without the back circle.
         header: (props) => <AppHeader {...props} />,
         headerTransparent: true,

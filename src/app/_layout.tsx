@@ -12,12 +12,13 @@ import { syncInBackground } from '../lib/sheets';
 import { C, useAppTheme } from '../lib/theme';
 import { setupNotifications } from '../lib/timer';
 import { startWorkoutNotification } from '../lib/workoutLive';
-import { QuieteProvider, quieteFonts, qTokens } from 'quiete';
+import { QuieteProvider, quieteFonts, qTokens, useQTransitions } from 'quiete';
 
 // The database must exist before any screen renders, so this runs at import.
 initDb();
 
 export default function RootLayout() {
+  const { stack } = useQTransitions();
   const [fontsLoaded] = useFonts(quieteFonts);
   const haptics = useHapticsEnabled();
   const themeName = useAppTheme();
@@ -47,6 +48,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <Stack
           screenOptions={{
+            ...stack,
             // The Quiete top bar on every screen (the tabs set the same one).
             header: (props) => <AppHeader {...props} />,
             headerTransparent: true,

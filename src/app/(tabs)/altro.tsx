@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
-import { Button, Card, Muted, SectionTitle } from '../../components/ui';
+import { Button, Card, Muted, SectionTitle, UnfoldIn } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { dateKey, fmtRest, fmtShortDate, fmtTime } from '../../lib/format';
 import { setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
@@ -31,7 +31,7 @@ import {
   workoutRows,
 } from '../../lib/sheets';
 import { APP_THEMES, C, R, S, setAppTheme, themed, useAppTheme } from '../../lib/theme';
-import { QBreathe, QField, QLoadingButton, QSegment, QSwitch, qTabBarSpace, qText, QToast, useQ } from 'quiete';
+import { QBreathe, QField, QLoadingButton, QSegment, QStepper, QSwitch, qTabBarSpace, qText, QToast, QUnfold, useQ } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function SettingsScreen() {
@@ -53,6 +53,7 @@ export default function SettingsScreen() {
   useFocusEffect(useCallback(() => setStatus(readStatus()), []));
 
   const [exercises, setExercises] = useState(() => listExercises());
+  const [initialIds] = useState(() => new Set(exercises.map((e) => e.id)));
   const [newName, setNewName] = useState('');
   const [newBodyweight, setNewBodyweight] = useState(false);
   const [newRest, setNewRest] = useState(120);
@@ -174,12 +175,17 @@ export default function SettingsScreen() {
             autoCorrect={false}
             secureTextEntry
           />
-          <Muted>{status}</Muted>
-          {busy === 'test' || busy === 'resend' ? (
-            <View style={styles.busy} accessibilityRole="progressbar" accessibilityLabel="Attendi">
-              <QBreathe size={72} />
-            </View>
-          ) : null}
+          {/* One wrapper, so the card's gap is not added once per hidden Unfold. */}
+          <View>
+            <QUnfold show={!!status}>
+              <Muted>{status}</Muted>
+            </QUnfold>
+            <QUnfold show={busy === 'test' || busy === 'resend'} style={{ paddingTop: S[3] }}>
+              <View style={styles.busy} accessibilityRole="progressbar" accessibilityLabel="Attendi">
+                <QBreathe size={72} />
+              </View>
+            </QUnfold>
+          </View>
           <View style={styles.row}>
             <Button
               title="Prova"
@@ -300,14 +306,13 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.switchRow}>
             <Text style={[styles.switchTitle, { flex: 1 }]}>Recupero</Text>
-            <Button title="−" small variant="secondary" disabled={newRest <= 15} onPress={() => setNewRest(Math.max(15, newRest - 15))} />
-            <Text style={styles.restValue}>{fmtRest(newRest)}</Text>
-            <Button title="+" small variant="secondary" onPress={() => setNewRest(newRest + 15)} />
+            <QStepper value={newRest} min={15} step={15} format={fmtRest} label="recupero" minusLabel="Meno recupero" plusLabel="Più recupero" onChange={setNewRest} />
           </View>
           <Button title="Aggiungi esercizio" small block onPress={addExercise} />
           {exercises.length > 0 ? (
             <View>
-              {exercises.map((e) => (
+              {exercises.map((e) => {
+                const row = (
                 <Pressable
                   key={e.id}
                   style={styles.exerciseRow}
@@ -320,7 +325,9 @@ export default function SettingsScreen() {
                   <Text style={styles.exerciseName}>{e.name}</Text>
                   <Muted>{e.bodyweight ? 'Corpo libero' : 'Con carico'}</Muted>
                 </Pressable>
-              ))}
+                );
+                return initialIds.has(e.id) ? row : <UnfoldIn key={e.id}>{row}</UnfoldIn>;
+              })}
             </View>
           ) : null}
         </Card>
@@ -365,7 +372,6 @@ const styles = themed(() => StyleSheet.create({
   busy: { alignItems: 'center', borderRadius: R.lg },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
   switchTitle: { ...qText.headline, color: C.ink },
-  restValue: { ...qText.headline, color: C.ink, minWidth: 88, textAlign: 'center' },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S[3], minHeight: 44 },
   exerciseName: { ...qText.body, color: C.ink, flex: 1 },
   // bottom is set inline: just above the floating tab bar.
