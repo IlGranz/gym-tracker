@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   cancelAnimation, Easing, FadeOut, useAnimatedStyle, useDerivedValue, useSharedValue,
   withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { qText, useQ, type QViewRef } from 'quiete';
+import { qText, qTokens, useQ, type QViewRef } from 'quiete';
 import { quiete } from 'quiete/tokens';
-import { C, clay, R, S, themed } from '../lib/theme';
+import { C, clay, getAppTheme, R, S, themed, useAppTheme, type AppThemeName } from '../lib/theme';
 import type { PRHit } from '../lib/stats';
 import { clip, ease, EXIT, FLIGHT, hop, MOTION, sparkPoint, type Point, type RecordOrigin } from '../lib/recordMotion';
 
@@ -17,35 +17,83 @@ const parts = {
   happy: require('../../assets/g1/pr.png'),
   middle: require('../../assets/g1/mid.png'),
   base: require('../../assets/g1/base.png'),
-  star: require('../../assets/g1/star.png'),
+};
+// The star is shaded, so a tintColor would flatten it: each theme has its own image.
+const stars: Record<AppThemeName, number> = {
+  gymYellow: require('../../assets/g1/star.png'),
+  gymBlue: require('../../assets/g1/star-blue.png'),
 };
 const { sun, sky } = quiete.palette;
-const gold = '#ffda76';
 const trail = Array.from({ length: 21 }, (_, i) => 20 - i);
 const flakes = Array.from({ length: 31 }, (_, i) => i);
 
 type Route = { from: Point | null; pin: Point; height: number; width: number };
 type Clock = SharedValue<number>;
-type EffectProps = { route: SharedValue<Route | null>; time: Clock };
+type RGB = [number, number, number];
 
-function glow(id: 'halo' | 'sheen' | 'panel') {
+/** The banner's colors, all from the theme's accent. */
+type Tone = {
+  accent: string;
+  /** Text, ring and border: the accent lifted toward white. */
+  light: string;
+  lightRgb: RGB;
+  /** The head of the spark's trail. */
+  spark: string;
+  sheen: string;
+  panel: string;
+  edge: string;
+  star: number;
+};
+type EffectProps = { route: SharedValue<Route | null>; time: Clock; tone: Tone };
+
+function rgb(hex: string): RGB {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** `a` moved toward white by `t` (0 to 1). */
+function lift(a: RGB, t: number): RGB {
+  return a.map((v) => Math.round(v + (255 - v) * t)) as RGB;
+}
+
+function css([r, g, b]: RGB) {
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function toneFor(theme: AppThemeName): Tone {
+  const c = qTokens.themes[theme];
+  const accent = rgb(c.accent);
+  const light = lift(accent, 0.35);
+  return {
+    accent: c.accent,
+    light: css(light),
+    lightRgb: light,
+    spark: css(lift(accent, 0.6)),
+    sheen: css(lift(accent, 0.75)),
+    panel: c.accentSoft,
+    edge: `${c.accent}38`,
+    star: stars[theme],
+  };
+}
+
+function glow(id: 'halo' | 'sheen' | 'panel', tone: Tone) {
   const Gradient = id === 'halo' ? RadialGradient : LinearGradient;
   return (
     <Svg width="100%" height="100%" pointerEvents="none">
       <Defs>
         <Gradient id={id} {...(id === 'halo' ? { cx: '50%', cy: '50%', r: '50%' } : { x1: '0%', y1: '0%', x2: '90%', y2: '30%' })}>
           {id === 'panel' ? [
-            <Stop key="a" offset="0" stopColor="#302b21" />,
+            <Stop key="a" offset="0" stopColor={tone.panel} />,
             <Stop key="b" offset="0.42" stopColor={C.surfaceRaised} />,
             <Stop key="c" offset="1" stopColor={C.surface} />,
           ] : id === 'halo' ? [
-            <Stop key="a" offset="0" stopColor={sun} stopOpacity={0.85} />,
-            <Stop key="b" offset="0.62" stopColor={sun} stopOpacity={0.4} />,
-            <Stop key="c" offset="1" stopColor={sun} stopOpacity={0} />,
+            <Stop key="a" offset="0" stopColor={tone.accent} stopOpacity={0.85} />,
+            <Stop key="b" offset="0.62" stopColor={tone.accent} stopOpacity={0.4} />,
+            <Stop key="c" offset="1" stopColor={tone.accent} stopOpacity={0} />,
           ] : [
-            <Stop key="a" offset="0.31" stopColor="#fff5b6" stopOpacity={0} />,
-            <Stop key="b" offset="0.48" stopColor="#fff5b6" stopOpacity={0.16} />,
-            <Stop key="c" offset="0.6" stopColor="#fff5b6" stopOpacity={0} />,
+            <Stop key="a" offset="0.31" stopColor={tone.sheen} stopOpacity={0} />,
+            <Stop key="b" offset="0.48" stopColor={tone.sheen} stopOpacity={0.16} />,
+            <Stop key="c" offset="0.6" stopColor={tone.sheen} stopOpacity={0} />,
           ]}
         </Gradient>
       </Defs>
@@ -55,7 +103,7 @@ function glow(id: 'halo' | 'sheen' | 'panel') {
 }
 
 // All moving pieces use the same timeline on the UI thread.
-function Plates({ time, size }: { time: Clock; size: number }) {
+function Plates({ time, size, tone }: { time: Clock; size: number; tone: Tone }) {
   const base = useAnimatedStyle(() => {
     const t = time.value;
     return { transform: [{ translateY: -5 * hop((t - 500) / 270) + hop((t - 990) / 140) }] };
@@ -83,28 +131,28 @@ function Plates({ time, size }: { time: Clock; size: number }) {
   const image = { position: 'absolute' as const, width: size, height: size };
   return (
     <>
-      <Animated.View style={[styles.halo, halo]}>{glow('halo')}</Animated.View>
+      <Animated.View style={[styles.halo, halo]}>{glow('halo', tone)}</Animated.View>
       <Animated.Image source={parts.base} fadeDuration={0} style={[image, base]} />
       <Animated.Image source={parts.middle} fadeDuration={0} style={[image, middle]} />
       <Animated.View style={[image, head]}>
         <Animated.Image source={parts.top} fadeDuration={0} style={[image, focused]} />
         <Animated.Image source={parts.happy} fadeDuration={0} style={[image, proud]} />
       </Animated.View>
-      <Twinkle time={time} small={false} />
-      <Twinkle time={time} small />
+      <Twinkle time={time} star={tone.star} small={false} />
+      <Twinkle time={time} star={tone.star} small />
     </>
   );
 }
 
-function Twinkle({ time, small }: { time: Clock; small: boolean }) {
+function Twinkle({ time, star, small }: { time: Clock; star: number; small: boolean }) {
   const style = useAnimatedStyle(() => {
     const t = (time.value - (small ? 1096 : 1004)) / 340;
     return { transform: [{ translateY: 3 * (1 - ease(t)) }, { rotate: `${45 * (1 - ease(t))}deg` }, { scale: ease(t) + 0.28 * hop(t) }] };
   });
-  return <Animated.Image source={parts.star} fadeDuration={0} style={[small ? styles.small : styles.large, style]} />;
+  return <Animated.Image source={star} fadeDuration={0} style={[small ? styles.small : styles.large, style]} />;
 }
 
-function Spark({ route, time, index }: EffectProps & { index: number }) {
+function Spark({ route, time, tone, index }: EffectProps & { index: number }) {
   const strength = 1 - index / 21;
   const radius = index === 0 ? 8 : 4.2 * strength + 0.4;
   const style = useAnimatedStyle(() => {
@@ -117,14 +165,14 @@ function Spark({ route, time, index }: EffectProps & { index: number }) {
       { translateX: x - radius }, { translateY: y - radius }, { rotate: `${q * 3.2}rad` },
     ] };
   });
-  if (!index) return <Animated.Image source={parts.star} fadeDuration={0} style={[styles.spark, style]} />;
+  if (!index) return <Animated.Image source={tone.star} fadeDuration={0} style={[styles.spark, style]} />;
   return <Animated.View style={[{
     position: 'absolute', width: radius * 2, height: radius * 2, borderRadius: radius,
-    backgroundColor: index < 3 ? '#fff39d' : '#ffbc27',
+    backgroundColor: index < 3 ? tone.spark : tone.accent,
   }, style]} />;
 }
 
-function Ring({ route, time, start }: EffectProps & { start: boolean }) {
+function Ring({ route, time, tone, start }: EffectProps & { start: boolean }) {
   const style = useAnimatedStyle(() => {
     const t = (time.value - (start ? 0 : 435)) / 410;
     const center = start ? route.value?.from : route.value?.pin;
@@ -134,10 +182,10 @@ function Ring({ route, time, start }: EffectProps & { start: boolean }) {
       { translateX: center.x - 42 }, { translateY: center.y - 42 }, { scale: r / 42 },
     ] };
   });
-  return <Animated.View style={[styles.ring, style]} />;
+  return <Animated.View style={[styles.ring, { borderColor: tone.light }, style]} />;
 }
 
-function Flake({ route, time, index }: EffectProps & { index: number }) {
+function Flake({ route, time, tone, index }: EffectProps & { index: number }) {
   const star = index % 4 === 0;
   const angle = 2 * Math.PI * index / flakes.length;
   const speed = 62 + index * 19 % 65;
@@ -156,8 +204,9 @@ function Flake({ route, time, index }: EffectProps & { index: number }) {
       { rotate: `${index + t * 5}rad` }, { scale: star ? Math.sin(Math.PI * t) : 1 },
     ] };
   });
-  if (star) return <Animated.Image source={parts.star} fadeDuration={0} style={[styles.spark, style]} />;
-  return <Animated.View style={[styles.confetti, { backgroundColor: [gold, sun, sky, '#fff8e4'][index % 4] }, style]} />;
+  if (star) return <Animated.Image source={tone.star} fadeDuration={0} style={[styles.spark, style]} />;
+  // The theme's own tint plus the two palette colors, so the burst stays festive in both themes.
+  return <Animated.View style={[styles.confetti, { backgroundColor: [tone.light, sun, sky, '#fff8e4'][index % 4] }, style]} />;
 }
 
 type Props = {
@@ -176,6 +225,9 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
   const stack = useRef<QViewRef>(null);
   const route = useSharedValue<Route | null>(null);
   const clock = useSharedValue(reduce ? MOTION : 0);
+  const theme = useAppTheme();
+  const tone = useMemo(() => toneFor(theme), [theme]);
+  const [lr, lg, lb] = tone.lightRgb;
 
   useLayoutEffect(() => {
     if (reduce) {
@@ -232,7 +284,8 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
   const score = useAnimatedStyle(() => {
     const pop = hop((time.value - 940) / 340);
     return {
-      color: `rgb(255, ${Math.round(218 + 37 * pop)}, ${Math.round(118 + 137 * pop)})`,
+      // The accent's light tint, flashing toward white at the pop.
+      color: `rgb(${Math.round(lr + (255 - lr) * pop)}, ${Math.round(lg + (255 - lg) * pop)}, ${Math.round(lb + (255 - lb) * pop)})`,
       transform: [{ translateY: -2 * pop }, { scale: 0.88 + 0.12 * ease((time.value - 170) / 280) + 0.145 * pop }],
     };
   });
@@ -243,7 +296,7 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
       {/* The exit fade sits on a wrapper: the entry style animates the banner's own opacity. */}
       <Animated.View style={[styles.slot, { top }]} pointerEvents="box-none" exiting={reduce ? undefined : FadeOut.duration(EXIT)}>
         <Animated.View style={[styles.banner, entry]}>
-          <View style={styles.clip} pointerEvents="none">{glow('panel')}</View>
+          <View style={styles.clip} pointerEvents="none">{glow('panel', tone)}</View>
           <Pressable
             accessibilityRole="button"
             accessibilityLiveRegion="polite"
@@ -253,11 +306,11 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
             style={styles.inner}
           >
             <View ref={stack} collapsable={false} style={{ width: size, height: size }} pointerEvents="none" accessible={false}>
-              <Plates time={time} size={size} />
+              <Plates time={time} size={size} tone={tone} />
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.row}>
-                <Ionicons name="trophy-outline" size={15} color={gold} />
+                <Ionicons name="trophy-outline" size={15} color={tone.light} />
                 <Text style={styles.eyebrow}>Nuovo record</Text>
               </View>
               <Animated.Text style={[styles.value, score]}>{first.value}</Animated.Text>
@@ -267,7 +320,7 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
           </Pressable>
           {!reduce && (
             <View pointerEvents="none" style={styles.clip}>
-              <Animated.View style={[StyleSheet.absoluteFill, sheen]}>{glow('sheen')}</Animated.View>
+              <Animated.View style={[StyleSheet.absoluteFill, sheen]}>{glow('sheen', tone)}</Animated.View>
               <Animated.View style={[styles.highlight, flash]} />
             </View>
           )}
@@ -275,31 +328,34 @@ export function RecordBanner({ top, origin, exercise, hits, onDismiss }: Props) 
       </Animated.View>
       {!reduce && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Ring route={route} time={time} start />
-          <Ring route={route} time={time} start={false} />
-          {trail.map(i => <Spark key={'s' + i} route={route} time={time} index={i} />)}
-          {flakes.map(i => <Flake key={'f' + i} route={route} time={time} index={i} />)}
+          <Ring route={route} time={time} tone={tone} start />
+          <Ring route={route} time={time} tone={tone} start={false} />
+          {trail.map(i => <Spark key={'s' + i} route={route} time={time} tone={tone} index={i} />)}
+          {flakes.map(i => <Flake key={'f' + i} route={route} time={time} tone={tone} index={i} />)}
         </View>
       )}
     </View>
   );
 }
 
-const styles = themed(() => StyleSheet.create({
-  slot: { position: 'absolute', left: S[4], right: S[4] },
-  banner: { borderRadius: R.lg, backgroundColor: C.surfaceRaised, ...clay.raisedFloat },
-  clip: { ...StyleSheet.absoluteFill, borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: '#ffcd5538' },
-  inner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: S[4], paddingVertical: S[3], gap: S[4] },
-  halo: { position: 'absolute', inset: -16 },
-  highlight: { ...StyleSheet.absoluteFill, borderRadius: R.lg, borderWidth: 1.5, borderColor: gold },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  eyebrow: { ...qText.label, fontSize: 11, letterSpacing: 1.4, color: gold, textTransform: 'uppercase', flexShrink: 1 },
-  value: { ...qText.numberMd, fontSize: 29, lineHeight: 36, color: gold, transformOrigin: 'left center' },
-  exercise: { ...qText.caption, color: C.ink },
-  meta: { ...qText.caption, color: C.inkMuted },
-  spark: { position: 'absolute', width: 16, height: 16 },
-  confetti: { position: 'absolute', width: 3.2, height: 8, borderRadius: 2 },
-  ring: { position: 'absolute', width: 84, height: 84, borderRadius: 42, borderWidth: 2, borderColor: gold },
-  small: { position: 'absolute', width: 11, height: 11, top: 13, right: -9 },
-  large: { position: 'absolute', width: 18, height: 18, top: -3, right: -6 },
-}));
+const styles = themed(() => {
+  const tone = toneFor(getAppTheme());
+  return StyleSheet.create({
+    slot: { position: 'absolute', left: S[4], right: S[4] },
+    banner: { borderRadius: R.lg, backgroundColor: C.surfaceRaised, ...clay.raisedFloat },
+    clip: { ...StyleSheet.absoluteFill, borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: tone.edge },
+    inner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: S[4], paddingVertical: S[3], gap: S[4] },
+    halo: { position: 'absolute', inset: -16 },
+    highlight: { ...StyleSheet.absoluteFill, borderRadius: R.lg, borderWidth: 1.5, borderColor: tone.light },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    eyebrow: { ...qText.label, fontSize: 11, letterSpacing: 1.4, color: tone.light, textTransform: 'uppercase', flexShrink: 1 },
+    value: { ...qText.numberMd, fontSize: 29, lineHeight: 36, color: tone.light, transformOrigin: 'left center' },
+    exercise: { ...qText.caption, color: C.ink },
+    meta: { ...qText.caption, color: C.inkMuted },
+    spark: { position: 'absolute', width: 16, height: 16 },
+    confetti: { position: 'absolute', width: 3.2, height: 8, borderRadius: 2 },
+    ring: { position: 'absolute', width: 84, height: 84, borderRadius: 42, borderWidth: 2 },
+    small: { position: 'absolute', width: 11, height: 11, top: 13, right: -9 },
+    large: { position: 'absolute', width: 18, height: 18, top: -3, right: -6 },
+  });
+});
