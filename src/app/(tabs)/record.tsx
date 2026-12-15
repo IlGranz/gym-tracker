@@ -24,7 +24,7 @@ export default function RecordsScreen() {
         flexGrow: 1, justifyContent: 'center', paddingHorizontal: S[5],
         paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace,
       }}>
-        <GymEmpty title="Ancora nessun record" text="Completa la prima serie per vedere qui i tuoi risultati per esercizio." />
+        <GymEmpty variant="record" title="Ancora nessun record" text="Completa la prima serie per vedere qui i tuoi risultati per esercizio." />
       </ScrollView>
     );
   }
