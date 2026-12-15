@@ -49,7 +49,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 The app reaches the phone as a local release APK (`assembleRelease` + `adb install -r`), not Expo Go or EAS.
 
-The native libraries (Reanimated, Skia) generate paths longer than 260 characters. Windows long paths are enabled, but the default CMake 3.22.1 in the Android SDK ships ninja 1.10, which cannot handle them: the build fails after ~6 minutes in `buildCMakeRelWithDebInfo` with `ninja: error: mkdir(...): No such file or directory`. Use CMake 3.31.6 (ninja 1.12), which is installed. **Before every build**, especially right after `npx expo prebuild --clean` (it deletes `android/local.properties`), write `android/local.properties` with forward slashes (backslashes need escaping in this file):
+The native libraries (Reanimated, Skia) generate paths longer than 260 characters. Windows long paths are enabled, but the default CMake 3.22.1 in the Android SDK ships ninja 1.10, which cannot handle them: the build fails after ~6 minutes in `buildCMakeRelWithDebInfo` with `ninja: error: mkdir(...): No such file or directory`. Use CMake 3.31.6 (ninja 1.12), which is installed. **Before every build**, especially after a prebuild without `--no-clean` (it deletes `android/local.properties`), write `android/local.properties` with forward slashes (backslashes need escaping in this file):
 
 ```properties
 sdk.dir=C:/Users/edogr/AppData/Local/Android/Sdk
@@ -71,12 +71,36 @@ adb install -r app/build/outputs/apk/release/app-release.apk
    - For JS changes: start Metro (`preview_start` with name `metro`, i.e. `npx expo start`), run `adb reverse tcp:8081 tcp:8081`, and open the dev app; it loads the JS from Metro and reloads on save.
    - Ship to the real app only when the user wants the change for the gym, and for JS-only changes with EAS Update, not a new APK (see "Shipping updates" below).
 2. **Always pass `-PreactNativeArchitectures=arm64-v8a`** (see above). Do not edit `reactNativeArchitectures` in `android/gradle.properties`: that folder is generated.
-3. **Avoid `prebuild --clean` unless it is needed.** It deletes `android/` with its Gradle and CMake caches (and `local.properties`), so the next build starts from zero; builds on an existing `android/` reuse earlier work and are much faster. Run plain `npx expo prebuild --platform android` when `app.json`, icons or a newly added native dependency changed; use `--clean` only after removing a native dependency or when the generated project looks stale. Do not leave a shell sitting inside `android/` when running either (the folder gets locked: `EBUSY`), and run `./gradlew --stop` first.
+3. **Always prebuild with `--no-clean`** (see "Fast native rebuilds" below): a plain `npx expo prebuild` deletes `android/` with its caches, and the next build starts from zero. Run it only when `app.json`, icons, resources, permissions or native dependencies changed; `--clean` only after removing a native dependency.
 4. **Gradle uses all 16 CPU threads by default**, so the PC is at 100% during a build. If the user is working on the PC meanwhile, add `--max-workers=8`: a bit slower, but the PC stays usable.
 
-The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before `prebuild --clean` and compare afterwards.
+The release build is signed with `android/app/debug.keystore` from the Expo template. It must stay the same, or `adb install -r` fails and the app would have to be uninstalled (losing its data). Back it up before any prebuild and compare afterwards.
 
-Note: `npx expo prebuild --platform android` may still clear and regenerate `android/` (it did when `expo-updates` was added), so check the keystore after any prebuild, not only `--clean`.
+### Fast native rebuilds (measured 2026-12-15)
+
+**`npx expo prebuild` cleans by default.** In this Expo CLI (`@expo/cli` 58.1.x, see `build/src/prebuild/index.js`: `clean: !args['--no-clean']`) a plain `npx expo prebuild` deletes and regenerates `android/`, with its Gradle state, `android/app/.cxx` and `local.properties`. Run from a script or an agent (not interactive) it does so without asking; run in a terminal it first asks about uncommitted git changes, which is why a prebuild can sit at 0% CPU (it is waiting for an answer: read it, never rerun it non-interactively). If an earlier delete stopped halfway (`EBUSY`), `android/` is left without its `build.gradle`, manifest or `MainApplication`, and the next prebuild calls it "malformed" and clears it again.
+
+**So always pass `--no-clean`.** After a change to `app.json`, icons, other resources or permissions:
+
+1. No other Gradle, java or clang process running (one build at a time on this PC).
+2. Back up `android/app/debug.keystore` (all three apps use the same Expo template key, SHA-1 of the file `c35d81edc0f9465ba2ab611b697d3aa49e012b5c`).
+3. `npx expo prebuild --platform android --no-clean` (about 20 s; keeps `android/`, its caches and `local.properties`).
+4. Check the keystore is unchanged and `android/local.properties` still points at CMake 3.31.6.
+5. `cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=8` in the background, output to a log file.
+6. `adb install -r app/build/outputs/apk/release/app-release.apk`.
+
+Use `--clean` only after removing a native dependency. Never run `./gradlew --stop` (it stops every Gradle daemon on the PC, also other apps' builds); close shells sitting in `android/` instead.
+
+Outside the repo (2026-12-15): `%USERPROFILE%\.gradle\gradle.properties` has `org.gradle.caching=true` (Gradle build cache; it survives a regenerated `android/`), Windows' page file is 16-32 GB (with the old ~2 GB one, builds ran out of commit memory and the Gradle daemon or clang crashed), and the PC does not sleep on AC power. Metro ports: 8081 Meals, 8082 Gym, 8083 Health; check the port is free first.
+
+Measured on this PC, `arm64-v8a`, `--max-workers=8`:
+
+- Gym, icon and version change (1.1.2): prebuild `--no-clean` 18 s + build 2 min 55 s + install = **3 min 17 s**.
+- Health, JS-only change: 54 s. After `--no-clean` prebuild with nothing changed: 19 s + 18 s.
+- Health, from scratch after `android/` was deleted: 4 min 26 s; with the Gradle build cache 3 min 27 s.
+- The C++ of Reanimated, Worklets, Skia and expo-modules-core is most of a from-scratch build; CMake tasks are not cacheable, so the build cache saves only about a minute there.
+- The first build after a reboot is slower (cold Gradle daemon and Metro cache: Meals took 3 min 45 s for a JS-only change).
+
 
 ## Shipping updates (EAS Update)
 
