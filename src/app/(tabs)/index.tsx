@@ -55,7 +55,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
       {routines.length === 0 ? (
-        <GymEmpty title="La tua prima scheda" text="Organizza gli esercizi in una scheda o inizia un allenamento libero." />
+        <GymEmpty variant="schede" title="La tua prima scheda" text="Organizza gli esercizi in una scheda o inizia un allenamento libero." />
       ) : <SectionTitle>Le tue schede</SectionTitle>}
       <View style={{ gap: S[4] }}>
         {routines.map((r, i) => {

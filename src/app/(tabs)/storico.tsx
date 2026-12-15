@@ -63,7 +63,7 @@ export default function HistoryScreen() {
         {selected ? fmtLongDate(new Date(`${selected}T12:00:00`).getTime()) : `Allenamenti di ${monthName}`}
       </SectionTitle>
       {workouts.length === 0 && !selected ? (
-        <GymEmpty small title="Nessun allenamento salvato" text="Salva il tuo primo allenamento per ritrovarlo sul calendario." />
+        <GymEmpty variant="storico" title="Nessun allenamento salvato" text="Salva il tuo primo allenamento per ritrovarlo sul calendario." />
       ) : shown.length === 0 ? (
         <Muted>{selected ? 'Nessun allenamento in questo giorno.' : 'Nessun allenamento in questo mese.'}</Muted>
       ) : (
