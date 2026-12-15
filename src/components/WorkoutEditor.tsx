@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
@@ -20,12 +20,15 @@ import {
 } from '../lib/repo';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
+import type { RecordOrigin } from '../lib/recordMotion';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText, useQ } from 'quiete';
+import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText, useQ, type QViewRef } from 'quiete';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {
+  /** Where the tapped check was on screen, for the record banner's spark. */
+  origin: RecordOrigin;
   set: SetRow;
   item: WorkoutItem;
   /** Exercise name of the next set still to do, or null when all are done. */
@@ -93,14 +96,14 @@ export function WorkoutEditor({
     onStats?.({ done: stats.done, total: stats.total, volume: stats.volume });
   }, [stats.done, stats.total, stats.volume]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleCompleted = (set: SetRow, item: WorkoutItem) => {
+  const handleCompleted = (set: SetRow, item: WorkoutItem, origin: RecordOrigin) => {
     reload();
     if (!onSetCompleted) return;
     // Find the next working set still to do, in workout order, to name it in the timer.
     const fresh = workoutSets(workoutId);
     const next = fresh.find((s) => !s.done && !s.warmup);
     const nextItem = next ? items.find((i) => i.id === next.item_id) : undefined;
-    onSetCompleted({ set, item, nextLabel: nextItem?.name ?? null });
+    onSetCompleted({ set, item, origin, nextLabel: nextItem?.name ?? null });
   };
 
   return (
@@ -119,7 +122,7 @@ export function WorkoutEditor({
             reload();
           }}
           onChanged={reload}
-          onCompleted={(s) => handleCompleted(s, item)}
+          onCompleted={(s, origin) => handleCompleted(s, item, origin)}
         />
       ))}
       <Button title="Aggiungi esercizio" icon="add" variant="secondary" onPress={() => setPickerOpen(true)} />
@@ -155,7 +158,7 @@ function ExerciseCard({
   canMoveDown: boolean;
   onMove: (dir: -1 | 1) => void;
   onChanged: () => void;
-  onCompleted: (set: SetRow) => void;
+  onCompleted: (set: SetRow, origin: RecordOrigin) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { haptic } = useQ();
@@ -308,11 +311,12 @@ function SetRowView({
   joinTop: boolean;
   joinBottom: boolean;
   onChanged: () => void;
-  onCompleted: (set: SetRow) => void;
+  onCompleted: (set: SetRow, origin: RecordOrigin) => void;
 }) {
   // Inputs keep their own text so partial values like "82," are not lost.
   const [weight, setWeight] = useState(fmtNum(set.weight));
   const [reps, setReps] = useState(set.reps == null ? '' : String(set.reps));
+  const checkRef = useRef<QViewRef>(null);
   const [rir, setRir] = useState(fmtNum(set.rir));
   const done = set.done === 1;
   const { haptic } = useQ();
@@ -345,7 +349,12 @@ function SetRowView({
     setRir(ri);
     save(w, r, ri);
     setDone(set.id, true);
-    onCompleted(set);
+    // Measure now: the row remounts once the set is done (its key has done_at).
+    const origin: RecordOrigin = { rect: null };
+    checkRef.current?.measureInWindow((x, y, width, height) => {
+      origin.rect = width && height ? { x, y, width, height } : null;
+    });
+    onCompleted(set, origin);
   };
 
   // A long press on the number arms the delete (medium), as Quiete's delete button does.
@@ -420,7 +429,7 @@ function SetRowView({
         cursorColor={C.accentInk}
         keyboardType="decimal-pad"
       />
-      <View style={styles.cCheck}>
+      <View ref={checkRef} collapsable={false} style={styles.cCheck}>
         <QPressable
           onPress={toggle}
           accessibilityLabel={done ? 'Serie completata' : 'Completa la serie'}

@@ -1,8 +1,8 @@
+import { GymEmpty } from '../../components/GymMascot';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Placeholder } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
@@ -19,7 +19,14 @@ export default function RecordsScreen() {
   const [query, setQuery] = useState('');
 
   if (list.length === 0) {
-    return <Placeholder title="Ancora nessun record" text="Completa qualche serie e qui vedrai i tuoi record per ogni esercizio." />;
+    return (
+      <ScrollView contentContainerStyle={{
+        flexGrow: 1, justifyContent: 'center', paddingHorizontal: S[5],
+        paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace,
+      }}>
+        <GymEmpty title="Ancora nessun record" text="Completa la prima serie per vedere qui i tuoi risultati per esercizio." />
+      </ScrollView>
+    );
   }
 
   const q = query.trim().toLowerCase();

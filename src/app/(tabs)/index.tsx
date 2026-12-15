@@ -1,3 +1,4 @@
+import { GymEmpty } from '../../components/GymMascot';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -42,7 +43,9 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}>
-      <SectionTitle>Le tue schede</SectionTitle>
+      {routines.length === 0 ? (
+        <GymEmpty title="La tua prima scheda" text="Organizza gli esercizi in una scheda o inizia un allenamento libero." />
+      ) : <SectionTitle>Le tue schede</SectionTitle>}
       <View style={{ gap: S[4] }}>
         {routines.map((r, i) => {
           const last = lastDone.get(r.id);
@@ -75,7 +78,7 @@ export default function HomeScreen() {
       </View>
 
       <Button title="Allenamento libero" variant="secondary" style={{ marginTop: S[5] }} onPress={() => start(null)} />
-      <Button title="Modifica schede" variant="ghost" style={{ marginTop: S[2] }} onPress={() => router.push('/schede')} />
+      <Button title={routines.length ? "Modifica schede" : "Crea una scheda"} variant="ghost" style={{ marginTop: S[2] }} onPress={() => router.push('/schede')} />
 
       {/* Shown when a workout is already in progress */}
       <QSheet

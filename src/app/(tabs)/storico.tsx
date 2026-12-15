@@ -1,3 +1,4 @@
+import { GymEmpty } from '../../components/GymMascot';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -61,7 +62,9 @@ export default function HistoryScreen() {
       <SectionTitle>
         {selected ? fmtLongDate(new Date(`${selected}T12:00:00`).getTime()) : `Allenamenti di ${monthName}`}
       </SectionTitle>
-      {shown.length === 0 ? (
+      {workouts.length === 0 && !selected ? (
+        <GymEmpty small title="Nessun allenamento salvato" text="Salva il tuo primo allenamento per ritrovarlo sul calendario." />
+      ) : shown.length === 0 ? (
         <Muted>{selected ? 'Nessun allenamento in questo giorno.' : 'Nessun allenamento in questo mese.'}</Muted>
       ) : (
         <View style={{ gap: S[4] }}>

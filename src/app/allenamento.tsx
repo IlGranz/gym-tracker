@@ -1,10 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { RecordBanner } from '../components/RecordBanner';
+import { EXIT, LIFETIME, type RecordOrigin } from '../lib/recordMotion';
 import { router, Stack } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { showAlert } from '../lib/alert';
-import Animated, { FadeOut } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { breath, Button, Placeholder } from '../components/ui';
@@ -26,7 +27,6 @@ import {
   QClayInset,
   QTopBarAction,
   qText,
-  qTokens,
   useQ,
   type QFinishWaveHandle,
   type QViewRef,
@@ -39,9 +39,6 @@ const KEEP_AWAKE_TAG = 'workout';
 function timestamp(): number {
   return Date.now();
 }
-
-/** How long the "new record" banner stays on screen. */
-const PR_BANNER_MS = 4500;
 
 /** The workout in progress. */
 export default function WorkoutScreen() {
@@ -56,10 +53,15 @@ export default function WorkoutScreen() {
   const now = useNow(1000, workout != null && !finished);
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
-  const { haptic } = useQ();
+  const { haptic, reduce } = useQ();
   const { width } = useWindowDimensions();
-  const [pr, setPr] = useState<{ exercise: string; hits: PRHit[] } | null>(null);
-  const prTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pr, setPr] = useState<{ event: number; exercise: string; hits: PRHit[]; origin: RecordOrigin } | null>(null);
+  const recordEvent = useRef(0);
+  useEffect(() => {
+    if (!pr) return;
+    const timer = setTimeout(() => setPr(null), LIFETIME - (reduce ? 0 : EXIT));
+    return () => clearTimeout(timer);
+  }, [pr, reduce]);
   // Height of the floating bottom area (rest timer, finish button), kept clear at the end of the list.
   const [bottomSpace, setBottomSpace] = useState(0);
 
@@ -116,6 +118,7 @@ export default function WorkoutScreen() {
     }
     const endedAt = timestamp();
     const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+    setPr(null);
     setFinished(true);
     setSummary([
       <QFinishEyebrow key="name">{workout.name}</QFinishEyebrow>,
@@ -144,9 +147,7 @@ export default function WorkoutScreen() {
     if (hits.length === 0) return;
     // The outcome of the set's tap: a record.
     haptic('success');
-    setPr({ exercise: info.item.name, hits });
-    if (prTimer.current) clearTimeout(prTimer.current);
-    prTimer.current = setTimeout(() => setPr(null), PR_BANNER_MS);
+    setPr({ event: ++recordEvent.current, exercise: info.item.name, hits, origin: info.origin });
   };
 
   return (
@@ -199,27 +200,14 @@ export default function WorkoutScreen() {
           ) : null}
         </View>
         {pr && (
-          <Animated.View
-            style={styles.prBanner}
-            entering={breath(0)}
-            exiting={FadeOut.duration(qTokens.duration.base)}
-          >
-            <QClayInset shadow={clayInset.raisedFloat} radius={R.lg} />
-            <Pressable
-              style={styles.prInner}
-              onPress={() => {
-                haptic('light');
-                setPr(null);
-              }}
-              accessibilityRole="button"
-            >
-              <Ionicons name="trophy-outline" size={22} color={C.accentInk} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.prTitle}>Nuovo record · {pr.exercise}</Text>
-                <Text style={styles.prText}>{pr.hits.map((h) => `${h.label} ${h.value}`).join('  ·  ')}</Text>
-              </View>
-            </Pressable>
-          </Animated.View>
+          <RecordBanner
+            key={pr.event}
+            top={topSpace}
+            origin={pr.origin}
+            exercise={pr.exercise}
+            hits={pr.hits}
+            onDismiss={() => setPr(null)}
+          />
         )}
       </QFinishWave>
     </KeyboardAvoidingView>
@@ -256,16 +244,4 @@ const styles = themed(() => StyleSheet.create({
   summaryActions: { flexDirection: 'row', gap: S[3], marginTop: S[5] },
   bottomArea: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   bottomFinish: { paddingHorizontal: S[4], paddingTop: S[2], paddingBottom: S[3] },
-  prBanner: {
-    position: 'absolute',
-    top: S[3],
-    left: S[4],
-    right: S[4],
-    backgroundColor: C.surfaceRaised,
-    borderRadius: R.lg,
-    ...clay.raisedFloat,
-  },
-  prInner: { flexDirection: 'row', alignItems: 'center', gap: S[3], padding: S[4] },
-  prTitle: { ...qText.headline, color: C.ink },
-  prText: { ...qText.callout, color: C.inkMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
 }));
