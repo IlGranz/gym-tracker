@@ -15,7 +15,7 @@
       "package": "com.gymtracker.app",
       "versionCode": 5,
       "adaptiveIcon": {
-        "backgroundColor": "#0c0c0d",
+        "backgroundColor": "#4dbff9",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
