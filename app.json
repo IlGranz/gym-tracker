@@ -24,10 +24,7 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.VIBRATE"
       ],
-      "predictiveBackGestureEnabled": false,
-      "runtimeVersion": {
-        "policy": "appVersion"
-      }
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -58,6 +55,9 @@
       "requestHeaders": {
         "expo-channel-name": "production"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }
