@@ -78,6 +78,15 @@ export function listRoutines(): Routine[] {
   return db.getAllSync<Routine>('SELECT * FROM routines ORDER BY position, id');
 }
 
+/** Every routine, in order, with its exercise count and total planned sets (one query). */
+export function listRoutinesWithSizes(): (Routine & { exercises: number; sets: number })[] {
+  return db.getAllSync<Routine & { exercises: number; sets: number }>(
+    `SELECT r.*, COUNT(ri.id) AS exercises, COALESCE(SUM(ri.sets), 0) AS sets
+     FROM routines r LEFT JOIN routine_items ri ON ri.routine_id = r.id
+     GROUP BY r.id ORDER BY r.position, r.id`,
+  );
+}
+
 export function getRoutine(id: number): Routine | null {
   return db.getFirstSync<Routine>('SELECT * FROM routines WHERE id = ?', id);
 }
@@ -155,6 +164,28 @@ export function getWorkout(id: number): Workout | null {
   return db.getFirstSync<Workout>('SELECT * FROM workouts WHERE id = ?', id);
 }
 
+const activeListeners = new Set<() => void>();
+
+/** Calls `listener` when a workout starts, ends or is deleted; returns the unsubscribe function. */
+export function onActiveWorkoutChanged(listener: () => void): () => void {
+  activeListeners.add(listener);
+  return () => {
+    activeListeners.delete(listener);
+  };
+}
+
+function emitActiveWorkoutChanged() {
+  activeListeners.forEach((l) => l());
+}
+
+/**
+ * Rows changed in the database since it was opened (SQLite's total_changes()).
+ * Screens compare it on focus to skip re-reading data that did not change.
+ */
+export function dbChangeCount(): number {
+  return db.getFirstSync<{ n: number }>('SELECT total_changes() AS n')!.n;
+}
+
 /** The workout currently in progress, if any. */
 export function activeWorkout(): Workout | null {
   return db.getFirstSync<Workout>('SELECT * FROM workouts WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1');
@@ -214,6 +245,7 @@ export function startWorkout(routineId: number | null): number {
       }
     }
   });
+  emitActiveWorkoutChanged();
   return workoutId;
 }
 
@@ -293,6 +325,7 @@ export function finishWorkout(workoutId: number, endedAt = Date.now()) {
     );
     db.runSync('UPDATE workouts SET ended_at = ?, synced = 0 WHERE id = ?', endedAt, workoutId);
   });
+  emitActiveWorkoutChanged();
 }
 
 export function deleteWorkout(workoutId: number) {
@@ -300,6 +333,7 @@ export function deleteWorkout(workoutId: number) {
   db.runSync('DELETE FROM workouts WHERE id = ?', workoutId);
   // Finished workouts may already be in Google Sheets: remember to remove them.
   if (w?.ended_at != null) queueDeletion('workouts', workoutId);
+  else emitActiveWorkoutChanged();
 }
 
 export function markUnsynced(workoutId: number) {

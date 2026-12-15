@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname, useSegments } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QClayInset, QPressable, qTabBarSpace, qText, qTokens } from 'quiete';
 import { fmtClock } from '../lib/format';
-import { activeWorkout } from '../lib/repo';
+import { activeWorkout, onActiveWorkoutChanged } from '../lib/repo';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { useNow, useRestTimer } from '../lib/timer';
 import type { Workout } from '../lib/types';
@@ -16,15 +16,28 @@ import { breath } from './ui';
 const BAR_HEIGHT = 60;
 const BAR_SPACE = BAR_HEIGHT + S[3];
 
+/** The workout in progress, read once and again only after a workout starts, ends or is deleted. */
+let cached: Workout | null | undefined;
+onActiveWorkoutChanged(() => {
+  cached = undefined;
+});
+const activeSnapshot = () => {
+  if (cached === undefined) cached = activeWorkout();
+  return cached;
+};
+
+/** The workout in progress, if any, shared by every screen. */
+export function useActiveWorkout(): Workout | null {
+  return useSyncExternalStore(onActiveWorkoutChanged, activeSnapshot);
+}
+
 /**
  * The workout in progress, or null when there is none or its own screen is open (the bar
- * would only repeat it). Re-read on every route change: starting, finishing and discarding a
- * workout all change the route.
+ * would only repeat it).
  */
 function useBarWorkout(): Workout | null {
-  const pathname = usePathname();
-  if (pathname === '/allenamento') return null;
-  return activeWorkout();
+  const workout = useActiveWorkout();
+  return usePathname() === '/allenamento' ? null : workout;
 }
 
 /** Extra room a screen leaves at its bottom so its last row clears the bar (0 when hidden). */

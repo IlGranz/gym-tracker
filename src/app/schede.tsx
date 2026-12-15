@@ -5,17 +5,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
 import { Button, Card, Muted } from '../components/ui';
-import { createRoutine, listRoutines, moveRoutine, routineItems } from '../lib/repo';
+import { createRoutine, listRoutinesWithSizes as load, moveRoutine } from '../lib/repo';
 import { C, routineColor, S, themed } from '../lib/theme';
 import { QIconButton, qText, useQ } from 'quiete';
 import { useTopBarSpace } from '../components/AppHeader';
-
-function load() {
-  return listRoutines().map((r) => {
-    const items = routineItems(r.id);
-    return { ...r, exercises: items.length, sets: items.reduce((s, i) => s + i.sets, 0) };
-  });
-}
 
 /** List of routines: open, reorder, create. */
 export default function RoutinesScreen() {

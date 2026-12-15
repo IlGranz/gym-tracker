@@ -170,34 +170,53 @@ export type PRHit = { label: string; value: string };
  * trivially be a "record".
  */
 export function detectPRs(setId: number): PRHit[] {
-  const row = db.getFirstSync<{ exercise_id: number; workout_id: number; bodyweight: number }>(
-    `SELECT wi.exercise_id, wi.workout_id, e.bodyweight FROM sets s
+  const current = db.getFirstSync<{
+    exercise_id: number;
+    workout_id: number;
+    bodyweight: number;
+    weight: number | null;
+    reps: number | null;
+    rir: number | null;
+  }>(
+    `SELECT wi.exercise_id, wi.workout_id, e.bodyweight, s.weight, s.reps, s.rir FROM sets s
      JOIN workout_items wi ON wi.id = s.item_id
      JOIN exercises e ON e.id = wi.exercise_id
-     WHERE s.id = ?`,
+     WHERE s.id = ? AND s.done = 1 AND s.warmup = 0`,
     setId,
   );
-  if (!row) return [];
-  const all = exerciseSets(row.exercise_id);
-  const current = all.find((s) => s.set_id === setId);
   if (!current) return [];
-  const others = all.filter((s) => s.set_id !== setId);
-  if (!others.some((s) => s.workout_id !== row.workout_id)) return [];
+  // The records of every other completed working set of the exercise, in one query.
+  // bestE1rm is e1rm() written in SQL: reps to failure = reps + RIR (never below 0).
+  const prev = db.getFirstSync<{ other_workout: number | null; max_weight: number | null; best_e1rm: number | null; max_reps: number | null }>(
+    `SELECT MAX(wi.workout_id != ?) AS other_workout,
+            MAX(CASE WHEN s.weight > 0 THEN s.weight END) AS max_weight,
+            MAX(CASE WHEN s.weight > 0 AND s.reps > 0 THEN
+                  CASE WHEN s.reps + MAX(0, COALESCE(s.rir, 0)) <= 1 THEN s.weight
+                       ELSE s.weight * (1 + (s.reps + MAX(0, COALESCE(s.rir, 0))) / 30.0) END
+                END) AS best_e1rm,
+            MAX(CASE WHEN s.reps > 0 THEN s.reps END) AS max_reps
+     FROM sets s JOIN workout_items wi ON wi.id = s.item_id
+     WHERE wi.exercise_id = ? AND s.done = 1 AND s.warmup = 0 AND s.id != ?`,
+    current.workout_id,
+    current.exercise_id,
+    setId,
+  );
+  // An exercise's first workout: every set would trivially be a "record".
+  if (!prev?.other_workout) return [];
 
-  const prev = computeRecords(others);
   const hits: PRHit[] = [];
-  const beats = (entry: RecordEntry | undefined, value: number | null) => value != null && value > 0 && (!entry || value > entry.value);
+  const beats = (record: number | null, value: number | null) => value != null && value > 0 && (record == null || value > record);
 
   const est = e1rm(current.weight, current.reps, current.rir);
-  if (beats(prev.maxWeight, current.weight)) {
-    hits.push({ label: row.bodyweight ? 'Zavorra massima' : 'Peso massimo', value: `${round(current.weight!)} kg` });
+  if (beats(prev.max_weight, current.weight)) {
+    hits.push({ label: current.bodyweight ? 'Zavorra massima' : 'Peso massimo', value: `${round(current.weight!)} kg` });
   }
-  if (beats(prev.bestE1rm, est)) {
+  if (beats(prev.best_e1rm, est)) {
     hits.push({ label: '1RM stimato', value: `${round(est!)} kg` });
   }
   // Rep records only matter for body-weight work; for loaded lifts they would
   // fire every time the weight drops.
-  if (row.bodyweight && beats(prev.maxReps, current.reps)) {
+  if (current.bodyweight && beats(prev.max_reps, current.reps)) {
     hits.push({ label: 'Ripetizioni massime', value: `${current.reps}` });
   }
   return hits;

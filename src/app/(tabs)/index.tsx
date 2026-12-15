@@ -1,41 +1,41 @@
 import { GymEmpty } from '../../components/GymMascot';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
-import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
+import { useActiveBarSpace, useActiveWorkout } from '../../components/ActiveWorkoutBar';
 import { fmtAgo } from '../../lib/format';
-import { activeWorkout, lastWorkoutByRoutine, listRoutines, nextRoutineId, routineItems, startWorkout } from '../../lib/repo';
+import { lastWorkoutByRoutine, listRoutinesWithSizes, nextRoutineId, startWorkout } from '../../lib/repo';
 import { weeklyStreak } from '../../lib/stats';
+import { useFreshData } from '../../lib/useFreshData';
 import { C, routineColor, S, themed } from '../../lib/theme';
 import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 const SHOW_STREAK = false;
 
+function load() {
+  return {
+    routines: listRoutinesWithSizes(),
+    lastDone: lastWorkoutByRoutine(),
+    // The routine after the last one done gets a faint halo: it is the one to do today.
+    nextId: nextRoutineId(),
+    // The weekly streak line is hidden for now (owner's request, 2026-12-15): an open point to revisit.
+    streak: SHOW_STREAK ? weeklyStreak() : 0,
+  };
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
   const barSpace = useActiveBarSpace();
-  // Re-read data whenever the tab comes back into focus.
-  const [version, setVersion] = useState(0);
   const [busyOpen, setBusyOpen] = useState(false);
-  useFocusEffect(useCallback(() => setVersion((v) => v + 1), []));
-
-  const active = activeWorkout();
-  const routines = listRoutines().map((r) => {
-    const items = routineItems(r.id);
-    return { ...r, items, sets: items.reduce((s, i) => s + i.sets, 0) };
-  });
-  const lastDone = lastWorkoutByRoutine();
-  // The routine after the last one done gets a faint halo: it is the one to do today.
-  const nextId = nextRoutineId();
-  // The weekly streak line is hidden for now (owner's request, 2026-12-15): an open point to revisit.
-  const streak = SHOW_STREAK ? weeklyStreak() : 0;
-  void version;
+  // Re-read when the tab comes back into focus, if anything changed.
+  const { routines, lastDone, nextId, streak } = useFreshData(load);
+  const active = useActiveWorkout();
 
   const start = (routineId: number | null) => {
     if (active) {
@@ -69,7 +69,7 @@ export default function HomeScreen() {
                   <Text style={styles.routineName}>{r.name}</Text>
                 </View>
                 <Muted>
-                  {r.items.length} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
+                  {r.exercises} esercizi · {r.sets} serie{last ? ` · ${fmtAgo(last)}` : ''}
                 </Muted>
                 <QButton
                   label="Inizia"
