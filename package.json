@@ -24,7 +24,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-updates": "~58.0.23",
-    "quiete": "github:IlGranz/quiete#6c960d6a99d761cf5ec732afc93d9b8c1641eec3",
+    "quiete": "github:IlGranz/quiete#a1dabd800ccf8e0282830d532a4db47e0dfe687b",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
