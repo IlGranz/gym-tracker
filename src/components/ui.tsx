@@ -1,9 +1,10 @@
+import { GymEmpty } from './GymMascot';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { FadeInDown } from 'react-native-reanimated';
 import { C, S, themed } from '../lib/theme';
-import { QButton, QCard, QEmpty, QLabel, QUnfold, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
+import { QButton, QCard, QLabel, QUnfold, qEase, qText, qTokens, type QButtonVariant, type QHaptic } from 'quiete';
 
 /** The Breath for the i-th item of a list (at most 8 staggered, the rest enter together). */
 export const breath = (i: number) =>
@@ -108,7 +109,7 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
 export function Placeholder({ title, text }: { title: string; text: string }) {
   return (
     <View style={styles.placeholder}>
-      <QEmpty title={title} text={text} />
+      <GymEmpty variant="pose" pose="idle" title={title} text={text} />
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { GymEmpty } from './GymMascot';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -125,6 +126,7 @@ export function WorkoutEditor({
   return (
     <View style={{ gap: S[4] }}>
       {header?.(stats)}
+      {items.length === 0 ? <GymEmpty variant="pose" pose="welcome" title="Nessun esercizio" text="Aggiungi il primo qui sotto." /> : null}
       {items.map((item, i) => (
         <ExerciseCard
           key={item.id}

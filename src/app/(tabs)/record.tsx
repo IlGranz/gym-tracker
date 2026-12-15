@@ -43,6 +43,7 @@ export default function RecordsScreen() {
       }
       ItemSeparatorComponent={() => <View style={{ height: S[4] }} />}
       renderItem={({ item }) => <RecordRow e={item} />}
+      ListEmptyComponent={<GymEmpty variant="pose" pose="focused" title="Nessun esercizio con questo nome" text="Prova con un'altra parola." />}
     />
   );
 }

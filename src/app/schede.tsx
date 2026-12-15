@@ -1,3 +1,4 @@
+import { GymEmpty } from '../components/GymMascot';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -47,6 +48,7 @@ export default function RoutinesScreen() {
           <QIconButton icon={(c, size) => <Ionicons name="arrow-down" size={size} color={c} />} label="Sposta giù" disabled={i === routines.length - 1} onPress={() => move(r.id, 1)} />
         </Card>
       ))}
+      {routines.length === 0 ? <GymEmpty variant="schede" title="Nessuna scheda ancora" text="Crea la prima: ci metti gli esercizi che fai di solito." /> : null}
       <Button title="Nuova scheda" icon="add" variant="secondary" onPress={create} style={{ marginTop: S[2] }} />
       <Muted>
         Le modifiche valgono per i prossimi allenamenti; quelli già fatti non cambiano.
