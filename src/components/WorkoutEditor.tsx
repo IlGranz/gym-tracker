@@ -23,7 +23,7 @@ import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { RecordOrigin } from '../lib/recordMotion';
 import type { SetRow, WorkoutItem } from '../lib/types';
 import { ExercisePicker } from './ExercisePicker';
-import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, qFont, qText, useQ, type QViewRef } from 'quiete';
+import { QButton, QCard, QClayInset, QDeleteButton, QHalo, QPressable, QSheet, QUnfold, qFont, qText, useQ, type QViewRef } from 'quiete';
 import { Button } from './ui';
 
 export type SetCompletedInfo = {
@@ -162,6 +162,8 @@ function ExerciseCard({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { haptic } = useQ();
+  // Sets already there when the card appeared; any other set was added on screen and unfolds.
+  const [initialIds] = useState(() => new Set(sets.map((s) => s.id)));
   const working = sets.filter((s) => !s.warmup);
   const allDone = working.length > 0 && working.every((s) => s.done);
 
@@ -257,7 +259,7 @@ function ExerciseCard({
           const n = working.indexOf(s);
           const w = sets.filter((o) => o.warmup).indexOf(s);
           const joins = (o: SetRow | undefined) => s.done === 1 && o?.done === 1 && o.warmup === s.warmup;
-          return (
+          const row = (
           <SetRowView
             // Remount when the set is completed elsewhere (notification), so the
             // fields show the saved values.
@@ -273,6 +275,7 @@ function ExerciseCard({
             onCompleted={onCompleted}
           />
           );
+          return initialIds.has(s.id) ? row : <UnfoldIn key={s.id}>{row}</UnfoldIn>;
         })}
 
         <View style={{ marginTop: S[2] }}>
@@ -291,6 +294,18 @@ function ExerciseCard({
       </QCard>
     </QHalo>
   );
+}
+
+/** Opens a set added while its card is on screen with Quiete's Unfold: its room grows from 0
+ *  and the row slides down and fades in, so the card grows smoothly instead of jumping. */
+function UnfoldIn({ children }: { children: ReactNode }) {
+  const [show, setShow] = useState(false);
+  // Open on the next frame, so the row first mounts closed and the Unfold has something to play.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShow(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <QUnfold show={show}>{children}</QUnfold>;
 }
 
 function SetRowView({
