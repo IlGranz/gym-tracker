@@ -210,22 +210,28 @@ export function pendingCounts(): PendingCounts {
 
 let running: Promise<void> | null = null;
 
-/**
- * Sends every unsynced workout and deletion, sends changed measurements and
- * pulls the measurements sheet. Safe to call often.
- */
-export function syncPending(): Promise<void> {
-  if (!running) {
-    running = doSync(false).finally(() => {
-      running = null;
-    });
-  }
-  return running;
+/** Runs one sync at a time: a new one waits for the one in progress, whatever its outcome. */
+function runExclusive(full: boolean): Promise<void> {
+  const task = (running ?? Promise.resolve()).catch(() => {}).then(() => doSync(full));
+  const tracked: Promise<void> = task.finally(() => {
+    if (running === tracked) running = null;
+  });
+  running = tracked;
+  return tracked;
 }
 
-/** Rewrites the workouts sheet from scratch and sends every measurement. */
+/**
+ * Sends every unsynced workout and deletion, sends changed measurements and
+ * pulls the measurements sheet. Safe to call often: while a sync is running,
+ * callers share it.
+ */
+export function syncPending(): Promise<void> {
+  return running ?? runExclusive(false);
+}
+
+/** Rewrites the workouts sheet from scratch and sends every measurement, after any sync in progress. */
 export function resendAll(): Promise<void> {
-  return doSync(true);
+  return runExclusive(true);
 }
 
 async function doSync(full: boolean) {
@@ -244,22 +250,35 @@ async function doSync(full: boolean) {
 
 async function syncWorkouts(url: string, full: boolean) {
   const deletions = getPendingDeletions().workouts;
-  const workoutIds = full
-    ? []
-    : db.getAllSync<{ id: number }>('SELECT id FROM workouts WHERE ended_at IS NOT NULL AND synced = 0').map((r) => r.id);
+  const workoutIds = db
+    .getAllSync<{ id: number }>(`SELECT id FROM workouts WHERE ended_at IS NOT NULL ${full ? '' : 'AND synced = 0'}`)
+    .map((r) => r.id);
+  if (!full && workoutIds.length === 0 && deletions.length === 0) return;
 
-  let op: SheetOp | null = null;
-  if (full) op = workoutOp([], workoutRows(null), true);
-  else if (workoutIds.length || deletions.length) op = workoutOp([...workoutIds, ...deletions], workoutRows(workoutIds));
-  if (!op) return;
+  const op = full
+    ? workoutOp([], workoutRows(null), true)
+    : workoutOp([...workoutIds, ...deletions], workoutRows(workoutIds));
+  const sentRows = rowsByWorkout(workoutIds, op.rows);
 
   await post(url, { action: 'apply', ops: [op] });
 
-  // Mark only what was sent: rows edited meanwhile stay unsynced.
-  if (full) db.runSync('UPDATE workouts SET synced = 1 WHERE ended_at IS NOT NULL');
-  else workoutIds.forEach((id) => db.runSync('UPDATE workouts SET synced = 1 WHERE id = ?', id));
+  // Mark only what was sent: a workout changed meanwhile has other rows now and stays unsynced.
+  const nowRows = rowsByWorkout(workoutIds, workoutRows(workoutIds));
+  for (const id of workoutIds) {
+    if (nowRows.get(id) === sentRows.get(id)) db.runSync('UPDATE workouts SET synced = 1 WHERE id = ?', id);
+  }
   const left = getPendingDeletions();
   setPendingDeletions({ ...left, workouts: left.workouts.filter((id) => !deletions.includes(id)) });
+}
+
+/** The rows of each workout as one comparable string. */
+function rowsByWorkout(ids: number[], rows: Cell[][]): Map<number, string> {
+  const map = new Map<number, string>(ids.map((id) => [id, '']));
+  for (const row of rows) {
+    const id = row[0] as number;
+    if (map.has(id)) map.set(id, map.get(id) + JSON.stringify(row));
+  }
+  return map;
 }
 
 type SheetEntry = { date: string; values: Partial<Record<MeasurementField, number | null>> };

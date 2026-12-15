@@ -13,7 +13,7 @@ import { WorkoutEditor, type SetCompletedInfo, type WorkoutStats } from '../comp
 import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
-import { detectPRs, workoutRecordExercises, type PRHit } from '../lib/stats';
+import { detectPRs, setsVolume, workoutRecordExercises, type PRHit } from '../lib/stats';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
 import { refreshWorkoutNotification } from '../lib/workoutLive';
@@ -117,7 +117,7 @@ export default function WorkoutScreen() {
       return;
     }
     const endedAt = timestamp();
-    const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+    const volume = setsVolume(done);
     const records = workoutRecordExercises(workout.id);
     setPr(null);
     setFinished(true);

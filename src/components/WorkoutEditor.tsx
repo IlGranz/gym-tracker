@@ -18,6 +18,7 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
+import { setsVolume } from '../lib/stats';
 import { C, R, S, themed } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { RecordOrigin } from '../lib/recordMotion';
@@ -66,8 +67,8 @@ export function WorkoutEditor({
 
   // Sets completed from the notification while the app was in the background.
   useEffect(
-    () => onWorkoutDataChanged(() => setData({ items: workoutItems(workoutId), sets: workoutSets(workoutId) })),
-    [workoutId],
+    () => onWorkoutDataChanged(() => setData(load())),
+    [workoutId], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Last time's sets of each exercise, shown as hints: working sets and warm-ups apart.
@@ -89,8 +90,8 @@ export function WorkoutEditor({
   const stats = {
     done: working.filter((s) => s.done).length,
     total: working.length,
-    // Total volume lifted so far: weight x reps of the completed sets.
-    volume: working.reduce((sum, s) => (s.done ? sum + (s.weight ?? 0) * (s.reps ?? 0) : sum), 0),
+    // Total volume lifted so far.
+    volume: setsVolume(sets),
   };
   useEffect(() => {
     onStats?.({ done: stats.done, total: stats.total, volume: stats.volume });

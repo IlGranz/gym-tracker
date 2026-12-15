@@ -129,19 +129,35 @@ function applyOp(ss, op) {
       return v === null || v === undefined ? '' : v;
     });
   });
-  data = data.concat(incoming);
 
   const sortCols = op.sort || [0];
   const tz = ss.getSpreadsheetTimeZone();
-  data.sort(function (a, b) {
+  const byCols = function (a, b) {
     for (let i = 0; i < sortCols.length; i++) {
       const c = compare(sortKey(a[sortCols[i]], tz), sortKey(b[sortCols[i]], tz));
       if (c !== 0) return c;
     }
     return 0;
-  });
+  };
+  incoming.sort(byCols);
 
-  sheet.clearContents();
+  // Usual case, a new workout: nothing removed and every new row sorts after the
+  // last one, so only the new rows are written.
+  const kept = data.length;
+  if (!op.replace && removed.length === 0 && kept > 0 && incoming.length > 0 && byCols(data[kept - 1], incoming[0]) <= 0) {
+    const first = lastRow + 1;
+    (op.textCols || []).forEach(function (c) {
+      sheet.getRange(first, c + 1, incoming.length, 1).setNumberFormat('@');
+    });
+    sheet.getRange(first, 1, incoming.length, width).setValues(incoming);
+    return { removed: removed, incoming: incoming, data: data.concat(incoming) };
+  }
+
+  data = data.concat(incoming);
+  data.sort(byCols);
+
+  // Overwrite in place, then clear what is left below: the sheet is never
+  // empty, even if the script stops halfway.
   sheet.getRange(1, 1, 1, width).setValues([op.header]).setFontWeight('bold');
   sheet.setFrozenRows(1);
   if (data.length > 0) {
@@ -151,6 +167,8 @@ function applyOp(ss, op) {
     });
     sheet.getRange(2, 1, data.length, width).setValues(data);
   }
+  const extra = lastRow - (data.length + 1);
+  if (extra > 0) sheet.getRange(data.length + 2, 1, extra, sheet.getMaxColumns()).clearContent();
   return { removed: removed, incoming: incoming, data: data };
 }
 

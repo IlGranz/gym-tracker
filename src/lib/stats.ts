@@ -13,6 +13,11 @@ export function e1rm(weight: number | null, reps: number | null, rir: number | n
   return weight * (1 + toFailure / 30);
 }
 
+/** Volume in kg (weight × reps) of the completed working sets; warm-ups and open sets do not count. */
+export function setsVolume(sets: { weight: number | null; reps: number | null; done: number; warmup: number }[]): number {
+  return sets.reduce((sum, s) => (s.done && !s.warmup ? sum + (s.weight ?? 0) * (s.reps ?? 0) : sum), 0);
+}
+
 // ---------------------------------------------------------------------------
 // Workout history
 // ---------------------------------------------------------------------------

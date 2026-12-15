@@ -113,7 +113,7 @@ export function Placeholder({ title, text }: { title: string; text: string }) {
   );
 }
 
-export const styles = themed(() => StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   sectionTitle: {
     marginTop: S[6],
     marginBottom: S[3],

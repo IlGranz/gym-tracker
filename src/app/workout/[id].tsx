@@ -7,7 +7,8 @@ import { Card, Muted, Placeholder } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
-import { deleteWorkout, getWorkout, markUnsynced, workoutItems, workoutSets } from '../../lib/repo';
+import { deleteWorkout, getWorkout, workoutItems, workoutSets } from '../../lib/repo';
+import { setsVolume } from '../../lib/stats';
 import { syncInBackground } from '../../lib/sheets';
 import { C, S, themed } from '../../lib/theme';
 import { QDeleteButton, QTopBarAction, qFont, qText, useQ } from 'quiete';
@@ -34,11 +35,11 @@ export default function WorkoutDetailScreen() {
   const sets = workoutSets(workoutId).filter((s) => s.done);
   // Warm-ups are listed but not counted.
   const working = sets.filter((s) => !s.warmup);
-  const volume = working.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+  const volume = setsVolume(working);
   void version;
 
+  // Every change in the editor already marks the workout to be sent again.
   const stopEditing = () => {
-    markUnsynced(workoutId);
     syncInBackground();
     setEditing(false);
     setVersion((v) => v + 1);

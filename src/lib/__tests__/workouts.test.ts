@@ -3,7 +3,9 @@ import { db } from '../db';
 import {
   addWarmupSet,
   deleteWorkout,
+  DuplicateExerciseError,
   finishWorkout,
+  getExercise,
   getPendingDeletions,
   listRoutines,
   nextRoutineId,
@@ -12,6 +14,7 @@ import {
   routineItems,
   setDone,
   startWorkout,
+  updateExercise,
   updateSet,
   workoutItems,
   workoutSets,
@@ -174,5 +177,39 @@ describe('deleteWorkout', () => {
     deleteWorkout(done);
 
     expect(getPendingDeletions().workouts).toEqual([done]);
+  });
+});
+
+describe('changes to a finished workout', () => {
+  const synced = (wid: number) => db.getFirstSync<{ synced: number }>('SELECT synced FROM workouts WHERE id = ?', wid)!.synced;
+
+  it('marks it to be sent again when a set value changes', () => {
+    const wid = logWorkout(local(2026, 12, 7), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5 }] }]);
+    db.runSync('UPDATE workouts SET synced = 1');
+    updateSet(workoutSets(wid)[0].id, { weight: 82.5, reps: 5, rir: null });
+    expect(synced(wid)).toBe(0);
+  });
+
+  it('marks it to be sent again when a set is ticked or unticked', () => {
+    const wid = logWorkout(local(2026, 12, 7), [{ exercise: 'Panca piana', sets: [{ weight: 80, reps: 5 }] }]);
+    db.runSync('UPDATE workouts SET synced = 1');
+    setDone(workoutSets(wid)[0].id, false);
+    expect(synced(wid)).toBe(0);
+  });
+});
+
+describe('updateExercise', () => {
+  it('refuses a name another exercise already has, whatever the case', () => {
+    const id = exerciseId('Pec fly');
+    expect(() => updateExercise(id, { name: ' panca PIANA ' })).toThrow(DuplicateExerciseError);
+    expect(getExercise(id)!.name).toBe('Pec fly');
+  });
+
+  it('allows a new name, and a new case of its own name', () => {
+    const id = exerciseId('Pec fly');
+    updateExercise(id, { name: 'Pec Fly' });
+    expect(getExercise(id)!.name).toBe('Pec Fly');
+    updateExercise(id, { name: 'Croci ai cavi' });
+    expect(getExercise(id)!.name).toBe('Croci ai cavi');
   });
 });
