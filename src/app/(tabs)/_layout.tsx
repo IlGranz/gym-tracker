@@ -43,6 +43,19 @@ function QuieteTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabB
 export default function TabsLayout() {
   const themeName = useAppTheme();
   const { tabs } = useQTransitions();
+  // Quiete's tab move cross-fades the two pages, so for half a second the cards of both show on
+  // top of each other. Here the old page is gone by the halfway point and the new one only
+  // appears after it: same move and timing, no overlap.
+  const sceneStyleInterpolator = (props: Parameters<typeof tabs.sceneStyleInterpolator>[0]) => {
+    const base = tabs.sceneStyleInterpolator(props);
+    const progress = props.current.progress;
+    return {
+      sceneStyle: {
+        ...base.sceneStyle,
+        opacity: progress.interpolate({ inputRange: [-1, -0.5, 0, 0.5, 1], outputRange: [0, 0, 1, 0, 0] }),
+      },
+    };
+  };
   return (
     <Tabs
       tabBar={(props) => <QuieteTabBar {...props} />}
@@ -53,6 +66,7 @@ export default function TabsLayout() {
       }
       screenOptions={{
         ...tabs,
+        sceneStyleInterpolator,
         // The same Quiete top bar as the stack screens, without the back circle.
         header: (props) => <AppHeader {...props} />,
         headerTransparent: true,
