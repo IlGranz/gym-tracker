@@ -45,10 +45,22 @@ export function ensureExercise(name: string, bodyweight = false, restSec = 120):
   ).lastInsertRowId;
 }
 
+/** Thrown by updateExercise when another exercise already has the new name. */
+export class DuplicateExerciseError extends Error {
+  constructor(name: string) {
+    super(`Esiste già un esercizio chiamato «${name}». Scegli un altro nome.`);
+    this.name = 'DuplicateExerciseError';
+  }
+}
+
+/** Changes an exercise. A name already used by another exercise throws DuplicateExerciseError. */
 export function updateExercise(id: number, patch: Partial<Pick<Exercise, 'name' | 'bodyweight' | 'rest_sec'>>) {
   const cur = getExercise(id);
   if (!cur) return;
   const next = { ...cur, ...patch };
+  // Names are unique regardless of case (the column is COLLATE NOCASE).
+  const taken = db.getFirstSync('SELECT 1 FROM exercises WHERE name = ? AND id != ?', next.name.trim(), id);
+  if (taken) throw new DuplicateExerciseError(next.name.trim());
   db.runSync(
     'UPDATE exercises SET name = ?, bodyweight = ?, rest_sec = ? WHERE id = ?',
     next.name.trim(),
@@ -265,10 +277,6 @@ export function updateWorkoutItem(itemId: number, patch: { target_rir?: string |
   if (wid) markUnsynced(wid);
 }
 
-export function setWorkoutNotes(workoutId: number, notes: string) {
-  db.runSync('UPDATE workouts SET notes = ?, synced = 0 WHERE id = ?', notes, workoutId);
-}
-
 /**
  * Ends a workout: drops sets that were never filled in, drops exercises left
  * without sets, and stores the end time.
@@ -336,30 +344,21 @@ export function removeSet(setId: number) {
 
 export function updateSet(setId: number, values: { weight: number | null; reps: number | null; rir: number | null }) {
   db.runSync('UPDATE sets SET weight = ?, reps = ?, rir = ? WHERE id = ?', values.weight, values.reps, values.rir, setId);
+  // Also when a past workout is edited and left without "Fatto".
+  markSetUnsynced(setId);
 }
 
 export function setDone(setId: number, done: boolean) {
   db.runSync('UPDATE sets SET done = ?, done_at = ? WHERE id = ?', done ? 1 : 0, done ? Date.now() : null, setId);
-  const row = db.getFirstSync<{ item_id: number }>('SELECT item_id FROM sets WHERE id = ?', setId);
-  const wid = row ? workoutIdOfItem(row.item_id) : null;
-  if (wid) markUnsynced(wid);
+  markSetUnsynced(setId);
 }
 
 /**
- * Completed sets of an exercise from the most recent finished workout other
- * than `excludeWorkoutId`. Used as hints while logging.
+ * Completed working sets of an exercise from the most recent finished workout
+ * other than `excludeWorkoutId`. Used as hints while logging.
  */
 export function previousSets(exerciseId: number, excludeWorkoutId: number): SetRow[] {
-  const last = db.getFirstSync<{ id: number }>(
-    `SELECT wi.id FROM workout_items wi JOIN workouts w ON w.id = wi.workout_id
-     WHERE wi.exercise_id = ? AND w.id != ? AND w.ended_at IS NOT NULL
-       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1 AND s.warmup = 0)
-     ORDER BY w.started_at DESC LIMIT 1`,
-    exerciseId,
-    excludeWorkoutId,
-  );
-  if (!last) return [];
-  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = 0 ORDER BY idx', last.id);
+  return lastCompletedSets(exerciseId, excludeWorkoutId, 0);
 }
 
 /**
@@ -369,16 +368,22 @@ export function previousSets(exerciseId: number, excludeWorkoutId: number): SetR
  * are the hints shown next to them.
  */
 export function previousWarmups(exerciseId: number, excludeWorkoutId: number): SetRow[] {
+  return lastCompletedSets(exerciseId, excludeWorkoutId, 1);
+}
+
+/** Completed sets of one kind (warm-up 0 or 1) from the latest finished workout that has any. */
+function lastCompletedSets(exerciseId: number, excludeWorkoutId: number, warmup: 0 | 1): SetRow[] {
   const last = db.getFirstSync<{ id: number }>(
     `SELECT wi.id FROM workout_items wi JOIN workouts w ON w.id = wi.workout_id
      WHERE wi.exercise_id = ? AND w.id != ? AND w.ended_at IS NOT NULL
-       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1 AND s.warmup = 1)
+       AND EXISTS (SELECT 1 FROM sets s WHERE s.item_id = wi.id AND s.done = 1 AND s.warmup = ?)
      ORDER BY w.started_at DESC LIMIT 1`,
     exerciseId,
     excludeWorkoutId,
+    warmup,
   );
   if (!last) return [];
-  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = 1 ORDER BY idx', last.id);
+  return db.getAllSync<SetRow>('SELECT * FROM sets WHERE item_id = ? AND done = 1 AND warmup = ? ORDER BY idx', last.id, warmup);
 }
 
 /** Creates the empty sets of a new workout item: last time's warm-ups, then `sets` working sets. */
@@ -398,6 +403,13 @@ function insertEmptySets(itemId: number, exerciseId: number, workoutId: number, 
 
 function workoutIdOfItem(itemId: number): number | null {
   return db.getFirstSync<{ workout_id: number }>('SELECT workout_id FROM workout_items WHERE id = ?', itemId)?.workout_id ?? null;
+}
+
+function markSetUnsynced(setId: number) {
+  db.runSync(
+    'UPDATE workouts SET synced = 0 WHERE id = (SELECT wi.workout_id FROM sets s JOIN workout_items wi ON wi.id = s.item_id WHERE s.id = ?)',
+    setId,
+  );
 }
 
 /** Moves one row of an ordered list up or down by rewriting all positions. */
