@@ -1,6 +1,5 @@
 import { GymEmpty } from '../../components/GymMascot';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
@@ -10,6 +9,7 @@ import { breath, Card, Muted, SectionTitle } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
+import { useFreshData } from '../../lib/useFreshData';
 import { C, clay, clayInset, R, routineColor, S, themed } from '../../lib/theme';
 import { QClayInset, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
@@ -18,8 +18,8 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
   const barSpace = useActiveBarSpace();
-  const [workouts, setWorkouts] = useState(listWorkoutSummaries);
-  useFocusEffect(useCallback(() => setWorkouts(listWorkoutSummaries()), []));
+  // Re-read on focus only when something was written since.
+  const workouts = useFreshData(listWorkoutSummaries);
 
   const [month, setMonth] = useState(() => new Date());
   const [selected, setSelected] = useState<string | null>(null);

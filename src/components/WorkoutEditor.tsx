@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
@@ -60,30 +60,24 @@ export function WorkoutEditor({
   /** Called whenever the count of done / total sets changes. */
   onStats?: (stats: WorkoutStats) => void;
 }) {
-  const load = () => ({ items: workoutItems(workoutId), sets: workoutSets(workoutId) });
+  const load = useCallback(() => ({ items: workoutItems(workoutId), sets: workoutSets(workoutId) }), [workoutId]);
   const [{ items, sets }, setData] = useState(load);
-  const reload = () => setData(load());
+  const reload = useCallback(() => setData(load()), [load]);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // Sets completed from the notification while the app was in the background.
-  useEffect(
-    () => onWorkoutDataChanged(() => setData(load())),
-    [workoutId], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  useEffect(() => onWorkoutDataChanged(reload), [reload]);
 
   // Last time's sets of each exercise, shown as hints: working sets and warm-ups apart.
+  // Read again only when the exercises change, not after every set.
+  const exerciseKey = items.map((it) => it.exercise_id).join(',');
   const previous = useMemo(() => {
-    const map = new Map<number, { working: SetRow[]; warmups: SetRow[] }>();
-    for (const it of items) {
-      if (!map.has(it.exercise_id)) {
-        map.set(it.exercise_id, {
-          working: previousSets(it.exercise_id, workoutId),
-          warmups: previousWarmups(it.exercise_id, workoutId),
-        });
-      }
+    const map = new Map<number, Previous>();
+    for (const id of exerciseKey ? exerciseKey.split(',').map(Number) : []) {
+      if (!map.has(id)) map.set(id, { working: previousSets(id, workoutId), warmups: previousWarmups(id, workoutId) });
     }
     return map;
-  }, [items, workoutId]);
+  }, [exerciseKey, workoutId]);
 
   // Warm-ups are logged but never counted.
   const working = sets.filter((s) => !s.warmup);
@@ -97,15 +91,36 @@ export function WorkoutEditor({
     onStats?.({ done: stats.done, total: stats.total, volume: stats.volume });
   }, [stats.done, stats.total, stats.volume]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleCompleted = (set: SetRow, item: WorkoutItem, origin: RecordOrigin) => {
-    reload();
-    if (!onSetCompleted) return;
-    // Find the next working set still to do, in workout order, to name it in the timer.
-    const fresh = workoutSets(workoutId);
-    const next = fresh.find((s) => !s.done && !s.warmup);
-    const nextItem = next ? items.find((i) => i.id === next.item_id) : undefined;
-    onSetCompleted({ set, item, origin, nextLabel: nextItem?.name ?? null });
-  };
+  // Callbacks passed to the memoized cards stay the same between renders and read
+  // the latest props through this ref.
+  const latest = useRef(onSetCompleted);
+  useEffect(() => {
+    latest.current = onSetCompleted;
+  });
+
+  const handleMove = useCallback(
+    (itemId: number, dir: -1 | 1) => {
+      moveWorkoutItem(workoutId, itemId, dir);
+      reload();
+    },
+    [workoutId, reload],
+  );
+
+  const handleCompleted = useCallback(
+    (set: SetRow, origin: RecordOrigin) => {
+      // One read serves both the screen and the next set's name in the timer.
+      const fresh = load();
+      setData(fresh);
+      const notify = latest.current;
+      if (!notify) return;
+      const item = fresh.items.find((i) => i.id === set.item_id);
+      if (!item) return;
+      const next = fresh.sets.find((s) => !s.done && !s.warmup);
+      const nextItem = next ? fresh.items.find((i) => i.id === next.item_id) : undefined;
+      notify({ set, item, origin, nextLabel: nextItem?.name ?? null });
+    },
+    [load],
+  );
 
   return (
     <View style={{ gap: S[4] }}>
@@ -115,15 +130,12 @@ export function WorkoutEditor({
           key={item.id}
           item={item}
           sets={sets.filter((s) => s.item_id === item.id)}
-          previous={previous.get(item.exercise_id) ?? { working: [], warmups: [] }}
+          previous={previous.get(item.exercise_id) ?? NO_PREVIOUS}
           canMoveUp={i > 0}
           canMoveDown={i < items.length - 1}
-          onMove={(dir) => {
-            moveWorkoutItem(workoutId, item.id, dir);
-            reload();
-          }}
+          onMove={handleMove}
           onChanged={reload}
-          onCompleted={(s, origin) => handleCompleted(s, item, origin)}
+          onCompleted={handleCompleted}
         />
       ))}
       <Button title="Aggiungi esercizio" icon="add" variant="secondary" onPress={() => setPickerOpen(true)} />
@@ -141,26 +153,49 @@ export function WorkoutEditor({
   );
 }
 
+type Previous = { working: SetRow[]; warmups: SetRow[] };
+const NO_PREVIOUS: Previous = { working: [], warmups: [] };
 
-function ExerciseCard({
-  item,
-  sets,
-  previous,
-  canMoveUp,
-  canMoveDown,
-  onMove,
-  onChanged,
-  onCompleted,
-}: {
+/** True when two flat rows from the database hold the same values. */
+function sameRow<T extends object>(a: T, b: T): boolean {
+  if (a === b) return true;
+  const keys = Object.keys(a) as (keyof T)[];
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
+function sameRows<T extends object>(a: T[], b: T[]): boolean {
+  return a === b || (a.length === b.length && a.every((row, i) => sameRow(row, b[i])));
+}
+
+type ExerciseCardProps = {
   item: WorkoutItem;
   sets: SetRow[];
-  previous: { working: SetRow[]; warmups: SetRow[] };
+  previous: Previous;
   canMoveUp: boolean;
   canMoveDown: boolean;
-  onMove: (dir: -1 | 1) => void;
+  onMove: (itemId: number, dir: -1 | 1) => void;
   onChanged: () => void;
   onCompleted: (set: SetRow, origin: RecordOrigin) => void;
-}) {
+};
+
+/**
+ * Every reload reads new row objects: a card renders again only when its own
+ * exercise or sets changed, not when a set of another exercise did.
+ */
+const ExerciseCard = memo(
+  ExerciseCardView,
+  (a: ExerciseCardProps, b: ExerciseCardProps) =>
+    sameRow(a.item, b.item) &&
+    sameRows(a.sets, b.sets) &&
+    a.previous === b.previous &&
+    a.canMoveUp === b.canMoveUp &&
+    a.canMoveDown === b.canMoveDown &&
+    a.onMove === b.onMove &&
+    a.onChanged === b.onChanged &&
+    a.onCompleted === b.onCompleted,
+);
+
+function ExerciseCardView({ item, sets, previous, canMoveUp, canMoveDown, onMove, onChanged, onCompleted }: ExerciseCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { haptic } = useQ();
   // Sets already there when the card appeared; any other set was added on screen and unfolds.
@@ -210,11 +245,11 @@ function ExerciseCard({
               </View>
               <View style={styles.sheetRow}>
                 <View style={{ flex: 1 }}>
-                  <QButton label="Su" small block variant="soft" disabled={!canMoveUp} onPress={() => onMove(-1)}
+                  <QButton label="Su" small block variant="soft" disabled={!canMoveUp} onPress={() => onMove(item.id, -1)}
                     icon={(c) => <Ionicons name="arrow-up" size={20} color={c} />} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <QButton label="Giù" small block variant="soft" disabled={!canMoveDown} onPress={() => onMove(1)}
+                  <QButton label="Giù" small block variant="soft" disabled={!canMoveDown} onPress={() => onMove(item.id, 1)}
                     icon={(c) => <Ionicons name="arrow-down" size={20} color={c} />} />
                 </View>
               </View>
@@ -297,16 +332,7 @@ function ExerciseCard({
   );
 }
 
-function SetRowView({
-  set,
-  number,
-  prev,
-  bodyweight,
-  joinTop,
-  joinBottom,
-  onChanged,
-  onCompleted,
-}: {
+type SetRowProps = {
   set: SetRow;
   /** 1-based number among the working sets; unused for a warm-up. */
   number: number;
@@ -316,7 +342,23 @@ function SetRowView({
   joinBottom: boolean;
   onChanged: () => void;
   onCompleted: (set: SetRow, origin: RecordOrigin) => void;
-}) {
+};
+
+/** A row renders again only when its own set or neighbours changed. */
+const SetRowView = memo(
+  SetRowInner,
+  (a: SetRowProps, b: SetRowProps) =>
+    sameRow(a.set, b.set) &&
+    a.number === b.number &&
+    a.prev === b.prev &&
+    a.bodyweight === b.bodyweight &&
+    a.joinTop === b.joinTop &&
+    a.joinBottom === b.joinBottom &&
+    a.onChanged === b.onChanged &&
+    a.onCompleted === b.onCompleted,
+);
+
+function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onChanged, onCompleted }: SetRowProps) {
   // Inputs keep their own text so partial values like "82," are not lost.
   const [weight, setWeight] = useState(fmtNum(set.weight));
   const [reps, setReps] = useState(set.reps == null ? '' : String(set.reps));

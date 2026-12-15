@@ -2,13 +2,17 @@ import { exerciseId, freshDb, local, logWorkout } from '../../../test/helpers';
 import { db } from '../db';
 import {
   addWarmupSet,
+  createRoutine,
+  dbChangeCount,
   deleteWorkout,
   DuplicateExerciseError,
   finishWorkout,
   getExercise,
   getPendingDeletions,
   listRoutines,
+  listRoutinesWithSizes,
   nextRoutineId,
+  onActiveWorkoutChanged,
   previousSets,
   removeSet,
   routineItems,
@@ -211,5 +215,42 @@ describe('updateExercise', () => {
     expect(getExercise(id)!.name).toBe('Pec Fly');
     updateExercise(id, { name: 'Croci ai cavi' });
     expect(getExercise(id)!.name).toBe('Croci ai cavi');
+  });
+});
+
+describe('listRoutinesWithSizes', () => {
+  it('matches the routines with their items, in order', () => {
+    createRoutine('Vuota');
+    const expected = listRoutines().map((r) => {
+      const items = routineItems(r.id);
+      return { ...r, exercises: items.length, sets: items.reduce((n, i) => n + i.sets, 0) };
+    });
+    expect(listRoutinesWithSizes()).toEqual(expected);
+    expect(listRoutinesWithSizes().at(-1)).toMatchObject({ name: 'Vuota', exercises: 0, sets: 0 });
+  });
+});
+
+describe('onActiveWorkoutChanged', () => {
+  it('fires when a workout starts, ends or is discarded', () => {
+    const calls = jest.fn();
+    const off = onActiveWorkoutChanged(calls);
+    const a = startWorkout(null);
+    finishWorkout(a);
+    const b = startWorkout(null);
+    deleteWorkout(b);
+    expect(calls).toHaveBeenCalledTimes(4);
+    off();
+    startWorkout(null);
+    expect(calls).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('dbChangeCount', () => {
+  it('moves on every write and stays put on reads', () => {
+    const before = dbChangeCount();
+    listRoutines();
+    expect(dbChangeCount()).toBe(before);
+    createRoutine('Nuova');
+    expect(dbChangeCount()).toBeGreaterThan(before);
   });
 });

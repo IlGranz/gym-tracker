@@ -1,6 +1,6 @@
 import { exerciseId, freshDb, local, logWorkout } from '../../../test/helpers';
 import { db } from '../db';
-import { computeRecords, detectPRs, e1rm, weeklyStreak, workoutRecordExercises, exerciseSessions, listWorkoutSummaries, type HistorySet } from '../stats';
+import { computeRecords, detectPRs, e1rm, exerciseSets, weeklyStreak, workoutRecordExercises, exerciseSessions, listWorkoutSummaries, type HistorySet } from '../stats';
 
 describe('e1rm', () => {
   it('uses the Epley formula on reps to failure (reps + RIR)', () => {
@@ -137,6 +137,34 @@ describe('with the database', () => {
       logWorkout(local(2026, 12, 1), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 5, reps: 8 }] }]);
       logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 10, reps: 6 }] }]);
       expect(detectPRs(lastSetId())[0]).toEqual({ label: 'Zavorra massima', value: '10 kg' });
+    });
+
+    it('ignores warm-ups and sets not done, before and now', () => {
+      logWorkout(local(2026, 12, 1), [{ exercise: 'Panca piana', sets: [{ weight: 100, reps: 5, warmup: true }, { weight: 80, reps: 5 }] }]);
+      logWorkout(local(2026, 12, 3), [{ exercise: 'Panca piana', sets: [{ weight: 85, reps: 5, done: false }] }]);
+      expect(detectPRs(lastSetId())).toEqual([]);
+      logWorkout(local(2026, 12, 5), [{ exercise: 'Panca piana', sets: [{ weight: 90, reps: 5, warmup: true }] }]);
+      expect(detectPRs(lastSetId())).toEqual([]);
+      logWorkout(local(2026, 12, 7), [{ exercise: 'Panca piana', sets: [{ weight: 82.5, reps: 5 }] }]);
+      expect(detectPRs(lastSetId()).map((h) => h.label)).toEqual(['Peso massimo', '1RM stimato']);
+    });
+
+    it('agrees with computeRecords on the estimated 1RM, set after set', () => {
+      // Deterministic pseudo-random sets, including RIR 0, negative RIR and single reps.
+      let seed = 7;
+      const rand = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+      for (let w = 0; w < 25; w++) {
+        logWorkout(local(2026, 10, 1 + w), [
+          { exercise: 'Panca piana', sets: [{ weight: 60 + rand(40) + rand(2) * 0.5, reps: 1 + rand(10), rir: rand(5) - 1 }] },
+        ]);
+        const id = lastSetId();
+        const all = exerciseSets(exerciseId('Panca piana'));
+        const before = computeRecords(all.filter((x) => x.set_id !== id)).bestE1rm?.value ?? null;
+        const set = all.find((x) => x.set_id === id)!;
+        const est = e1rm(set.weight, set.reps, set.rir)!;
+        const expected = w > 0 && before != null && est > before;
+        expect(detectPRs(id).some((h) => h.label === '1RM stimato')).toBe(expected);
+      }
     });
   });
 });

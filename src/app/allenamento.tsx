@@ -50,7 +50,6 @@ export default function WorkoutScreen() {
   const [stats, setStats] = useState<WorkoutStats>({ done: 0, total: 0, volume: 0 });
   // Once every set is done, "Fine" leaves the header for a big button at the bottom.
   const allDone = stats.total > 0 && stats.done === stats.total;
-  const now = useNow(1000, workout != null && !finished);
   const insets = useSafeAreaInsets();
   const topSpace = useTopBarSpace();
   const { haptic, reduce } = useQ();
@@ -175,7 +174,7 @@ export default function WorkoutScreen() {
             onStats={setStats}
             header={(stats) => (
               <View style={styles.stats}>
-                <Stat label="Durata" value={fmtClock((now - workout.started_at) / 1000)} />
+                <DurationStat startedAt={workout.started_at} running={!finished} />
                 <Stat label="Serie" value={`${stats.done}/${stats.total}`} />
                 <Stat label="Volume" value={fmtVolume(stats.volume)} />
               </View>
@@ -216,6 +215,15 @@ export default function WorkoutScreen() {
       </QFinishWave>
     </KeyboardAvoidingView>
   );
+}
+
+/**
+ * The workout's running time. It ticks every second on its own, so the rest of
+ * the screen (every exercise and set) does not render again with it.
+ */
+function DurationStat({ startedAt, running }: { startedAt: number; running: boolean }) {
+  const now = useNow(1000, running);
+  return <Stat label="Durata" value={fmtClock((now - startedAt) / 1000)} />;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
