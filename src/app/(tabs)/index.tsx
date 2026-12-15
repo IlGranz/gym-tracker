@@ -9,6 +9,7 @@ import { breath, Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { fmtAgo } from '../../lib/format';
 import { activeWorkout, lastWorkoutByRoutine, listRoutines, nextRoutineId, routineItems, startWorkout } from '../../lib/repo';
+import { weeklyStreak } from '../../lib/stats';
 import { C, routineColor, S, themed } from '../../lib/theme';
 import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
@@ -30,6 +31,7 @@ export default function HomeScreen() {
   const lastDone = lastWorkoutByRoutine();
   // The routine after the last one done gets a faint halo: it is the one to do today.
   const nextId = nextRoutineId();
+  const streak = weeklyStreak();
   void version;
 
   const start = (routineId: number | null) => {
@@ -43,6 +45,12 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]}>
+      {streak > 0 ? (
+        <View style={styles.streak}>
+          <Text style={styles.streakNumber}>{streak}</Text>
+          <Muted>{streak === 1 ? 'settimana di fila con un allenamento' : 'settimane di fila con un allenamento'}</Muted>
+        </View>
+      ) : null}
       {routines.length === 0 ? (
         <GymEmpty title="La tua prima scheda" text="Organizza gli esercizi in una scheda o inizia un allenamento libero." />
       ) : <SectionTitle>Le tue schede</SectionTitle>}
@@ -115,6 +123,8 @@ export default function HomeScreen() {
 
 const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
+  streak: { flexDirection: 'row', alignItems: 'baseline', gap: S[2], marginBottom: S[3] },
+  streakNumber: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },

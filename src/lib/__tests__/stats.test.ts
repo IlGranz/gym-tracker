@@ -1,6 +1,6 @@
 import { exerciseId, freshDb, local, logWorkout } from '../../../test/helpers';
 import { db } from '../db';
-import { computeRecords, detectPRs, e1rm, exerciseSessions, listWorkoutSummaries, type HistorySet } from '../stats';
+import { computeRecords, detectPRs, e1rm, weeklyStreak, workoutRecordExercises, exerciseSessions, listWorkoutSummaries, type HistorySet } from '../stats';
 
 describe('e1rm', () => {
   it('uses the Epley formula on reps to failure (reps + RIR)', () => {
@@ -138,5 +138,28 @@ describe('with the database', () => {
       logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 10, reps: 6 }] }]);
       expect(detectPRs(lastSetId())[0]).toEqual({ label: 'Zavorra massima', value: '10 kg' });
     });
+  });
+});
+
+describe('weekly streak and workout records', () => {
+  beforeEach(() => freshDb());
+  const bench = (w: number) => [{ exercise: 'Panca', sets: [{ weight: w, reps: 5, rir: 0 }] }];
+
+  it('counts consecutive weeks, and keeps the streak alive until the week ends', () => {
+    logWorkout(local(2026, 12, 1), bench(60)); // Tuesday, week of Nov 30
+    logWorkout(local(2026, 12, 9), bench(60)); // week of Dec 7
+    logWorkout(local(2026, 11, 20), bench(60)); // earlier, gap before
+    expect(weeklyStreak(local(2026, 12, 10))).toBe(2);
+    expect(weeklyStreak(local(2026, 12, 15))).toBe(2); // this week is still empty
+    expect(weeklyStreak(local(2026, 12, 22))).toBe(0);
+  });
+
+  it('lists exercises with a new record, ignoring first workouts', () => {
+    const first = logWorkout(local(2026, 12, 1), bench(60));
+    expect(workoutRecordExercises(first)).toEqual([]);
+    const second = logWorkout(local(2026, 12, 8), bench(65));
+    expect(workoutRecordExercises(second)).toEqual(['Panca']);
+    const third = logWorkout(local(2026, 12, 15), bench(60));
+    expect(workoutRecordExercises(third)).toEqual([]);
   });
 });

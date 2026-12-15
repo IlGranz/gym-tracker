@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
@@ -7,7 +8,7 @@ import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showAlert } from '../../lib/alert';
-import { Button, Card, Muted, SectionTitle, UnfoldIn } from '../../components/ui';
+import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { dateKey, fmtRest, fmtShortDate, fmtTime } from '../../lib/format';
 import { setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
@@ -53,7 +54,9 @@ export default function SettingsScreen() {
   useFocusEffect(useCallback(() => setStatus(readStatus()), []));
 
   const [exercises, setExercises] = useState(() => listExercises());
-  const [initialIds] = useState(() => new Set(exercises.map((e) => e.id)));
+  const [showAll, setShowAll] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showLink, setShowLink] = useState(() => !isConfigured());
   const [newName, setNewName] = useState('');
   const [newBodyweight, setNewBodyweight] = useState(false);
   const [newRest, setNewRest] = useState(120);
@@ -141,116 +144,6 @@ export default function SettingsScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: qTabBarSpace(insets.bottom) + barSpace }]} keyboardShouldPersistTaps="handled">
-        <SectionTitle>Google Fogli</SectionTitle>
-        <Card style={{ gap: S[3] }}>
-          <QField
-            label="Script allenamenti"
-            help="URL che finisce con /exec (script Code.gs)"
-            hint="https://script.google.com/macros/s/…/exec"
-            value={url}
-            onChangeText={setUrl}
-            onEndEditing={saveConnection}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-          />
-          <QField
-            label="Script misure"
-            help="Script Misure.gs nel foglio di peso e misure: legge e scrive in tutti e due i sensi"
-            hint="https://script.google.com/macros/s/…/exec"
-            value={measureUrl}
-            onChangeText={setMeasureUrl}
-            onEndEditing={saveConnection}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-          />
-          <QField
-            label="Codice segreto"
-            help="Facoltativo, uguale a SECRET nello script"
-            value={secret}
-            onChangeText={setSecret}
-            onEndEditing={saveConnection}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-          />
-          {/* One wrapper, so the card's gap is not added once per hidden Unfold. */}
-          <View>
-            <QUnfold show={!!status}>
-              <Muted>{status}</Muted>
-            </QUnfold>
-            <QUnfold show={busy === 'test' || busy === 'resend'} style={{ paddingTop: S[3] }}>
-              <View style={styles.busy} accessibilityRole="progressbar" accessibilityLabel="Attendi">
-                <QBreathe size={72} />
-              </View>
-            </QUnfold>
-          </View>
-          <View style={styles.row}>
-            <Button
-              title="Prova"
-              small
-              variant="secondary"
-              style={{ marginTop: 6 }}
-              disabled={!!busy}
-              onPress={() => {
-                saveConnection();
-                run('test', async () => `Collegato: ${await testConnection()}.`);
-              }}
-            />
-            <View style={{ flex: 1 }}>
-              <QLoadingButton
-                label="Sincronizza ora"
-                doneText="Google Fogli sincronizzato."
-                onPress={async () => {
-                  saveConnection();
-                  setBusy('sync');
-                  try {
-                    if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
-                    await syncPending();
-                  } finally {
-                    setBusy(null);
-                    setStatus(readStatus());
-                  }
-                }}
-              />
-            </View>
-          </View>
-          <Button
-            title="Reinvia tutto"
-            small
-            block
-            variant="ghost"
-            disabled={!!busy}
-            onPress={() =>
-              showAlert(
-                'Reinviare tutto?',
-                'Il foglio «Allenamenti» verrà riscritto da zero con i dati dell’app, e tutte le misure dell’app verranno scritte nel foglio delle misure.',
-                [
-                  { text: 'Annulla', style: 'cancel' },
-                  {
-                    text: 'Reinvia',
-                    onPress: () => {
-                      saveConnection();
-                      run('resend', async () => {
-                        if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
-                        await resendAll();
-                        return 'Fogli riscritti con tutti i dati.';
-                      });
-                    },
-                  },
-                ],
-              )
-            }
-          />
-          <Muted>
-            Come collegarlo: in ciascun foglio Google apri Estensioni → Apps Script, incolla lo script giusto del progetto
-            (cartella google-apps-script: Code.gs per gli allenamenti, Misure.gs per peso e misure), poi Esegui il
-            deployment → Nuovo deployment → App web, con accesso «Chiunque». Copia qui l’URL che ti viene dato. Gli
-            allenamenti vengono inviati da soli quando premi «Fine»; peso e misure si aggiornano anche dal foglio.
-          </Muted>
-        </Card>
-
         <SectionTitle>Allenamento</SectionTitle>
         <Card style={{ gap: S[4] }}>
           <QField
@@ -298,21 +191,30 @@ export default function SettingsScreen() {
         </Card>
 
         <SectionTitle>Esercizi</SectionTitle>
-        <Card style={{ gap: S[4] }}>
-          <QField label="Nuovo esercizio" hint="es. Panca inclinata" value={newName} onChangeText={setNewName} />
-          <View style={styles.switchRow}>
-            <Text style={[styles.switchTitle, { flex: 1 }]}>Corpo libero</Text>
-            <QSwitch label="Corpo libero" value={newBodyweight} onValueChange={setNewBodyweight} />
-          </View>
-          <View style={styles.switchRow}>
-            <Text style={[styles.switchTitle, { flex: 1 }]}>Recupero</Text>
-            <QStepper value={newRest} min={15} step={15} format={fmtRest} label="recupero" minusLabel="Meno recupero" plusLabel="Più recupero" onChange={setNewRest} />
-          </View>
-          <Button title="Aggiungi esercizio" small block onPress={addExercise} />
-          {exercises.length > 0 ? (
+        <Card style={{ gap: S[3] }}>
+          <ToggleRow title="Nuovo esercizio" open={showNew} onPress={() => setShowNew((v) => !v)} />
+          <QUnfold show={showNew}>
+            <View style={{ gap: S[4] }}>
+              <QField label="Nome" hint="es. Panca inclinata" value={newName} onChangeText={setNewName} />
+              <View style={styles.switchRow}>
+                <Text style={[styles.switchTitle, { flex: 1 }]}>Corpo libero</Text>
+                <QSwitch label="Corpo libero" value={newBodyweight} onValueChange={setNewBodyweight} />
+              </View>
+              <View style={styles.switchRow}>
+                <Text style={[styles.switchTitle, { flex: 1 }]}>Recupero</Text>
+                <QStepper value={newRest} min={15} step={15} format={fmtRest} label="recupero" minusLabel="Meno recupero" plusLabel="Più recupero" onChange={setNewRest} />
+              </View>
+              <Button title="Aggiungi esercizio" small block onPress={addExercise} />
+            </View>
+          </QUnfold>
+          <ToggleRow
+            title={`Tutti gli esercizi (${exercises.length})`}
+            open={showAll}
+            onPress={() => setShowAll((v) => !v)}
+          />
+          <QUnfold show={showAll}>
             <View>
-              {exercises.map((e) => {
-                const row = (
+              {exercises.map((e) => (
                 <Pressable
                   key={e.id}
                   style={styles.exerciseRow}
@@ -325,11 +227,116 @@ export default function SettingsScreen() {
                   <Text style={styles.exerciseName}>{e.name}</Text>
                   <Muted>{e.bodyweight ? 'Corpo libero' : 'Con carico'}</Muted>
                 </Pressable>
-                );
-                return initialIds.has(e.id) ? row : <UnfoldIn key={e.id}>{row}</UnfoldIn>;
-              })}
+              ))}
             </View>
-          ) : null}
+          </QUnfold>
+        </Card>
+
+        <SectionTitle>Google Fogli</SectionTitle>
+        <Card style={{ gap: S[3] }}>
+          <Muted>{status}</Muted>
+          <QUnfold show={busy === 'test' || busy === 'resend'}>
+            <View style={styles.busy} accessibilityRole="progressbar" accessibilityLabel="Attendi">
+              <QBreathe size={72} />
+            </View>
+          </QUnfold>
+          <QLoadingButton
+            label="Sincronizza ora"
+            doneText="Google Fogli sincronizzato."
+            block
+            onPress={async () => {
+              saveConnection();
+              setBusy('sync');
+              try {
+                if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
+                await syncPending();
+              } finally {
+                setBusy(null);
+                setStatus(readStatus());
+              }
+            }}
+          />
+          <ToggleRow title="Collegamento" open={showLink} onPress={() => setShowLink((v) => !v)} />
+          <QUnfold show={showLink}>
+            <View style={{ gap: S[3] }}>
+              <QField
+                label="Script allenamenti"
+                hint="https://script.google.com/macros/s/…/exec"
+                value={url}
+                onChangeText={setUrl}
+                onEndEditing={saveConnection}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+              <QField
+                label="Script misure"
+                hint="https://script.google.com/macros/s/…/exec"
+                value={measureUrl}
+                onChangeText={setMeasureUrl}
+                onEndEditing={saveConnection}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+              <QField
+                label="Codice segreto"
+                help="Facoltativo, uguale a SECRET nello script"
+                value={secret}
+                onChangeText={setSecret}
+                onEndEditing={saveConnection}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+              />
+              <View style={styles.row}>
+                <Button
+                  title="Prova"
+                  small
+                  block
+                  variant="secondary"
+                  style={{ flex: 1 }}
+                  disabled={!!busy}
+                  onPress={() => {
+                    saveConnection();
+                    run('test', async () => `Collegato: ${await testConnection()}.`);
+                  }}
+                />
+                <Button
+                  title="Reinvia tutto"
+                  small
+                  block
+                  variant="ghost"
+                  style={{ flex: 1 }}
+                  disabled={!!busy}
+                  onPress={() =>
+                    showAlert(
+                      'Reinviare tutto?',
+                      'Il foglio «Allenamenti» verrà riscritto da zero con i dati dell’app, e tutte le misure dell’app verranno scritte nel foglio delle misure.',
+                      [
+                        { text: 'Annulla', style: 'cancel' },
+                        {
+                          text: 'Reinvia',
+                          onPress: () => {
+                            saveConnection();
+                            run('resend', async () => {
+                              if (!isConfigured()) throw new Error('Inserisci prima l’indirizzo di uno script.');
+                              await resendAll();
+                              return 'Fogli riscritti con tutti i dati.';
+                            });
+                          },
+                        },
+                      ],
+                    )
+                  }
+                />
+              </View>
+              <Muted>
+                Incolla lo script giusto (cartella google-apps-script: Code.gs o Misure.gs) in Estensioni → Apps Script
+                del foglio, poi Esegui il deployment come App web con accesso «Chiunque» e copia qui l’URL.
+              </Muted>
+            </View>
+          </QUnfold>
         </Card>
 
         <SectionTitle>Dati</SectionTitle>
@@ -345,6 +352,25 @@ export default function SettingsScreen() {
         <QToast message={toast} onHide={() => setToast(null)} />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** A tappable row that opens or closes the part below it. */
+function ToggleRow({ title, open, onPress }: { title: string; open: boolean; onPress: () => void }) {
+  const { haptic } = useQ();
+  return (
+    <Pressable
+      style={styles.toggleRow}
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+    >
+      <Text style={styles.switchTitle}>{title}</Text>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={C.inkMuted} />
+    </Pressable>
   );
 }
 
@@ -372,6 +398,7 @@ const styles = themed(() => StyleSheet.create({
   busy: { alignItems: 'center', borderRadius: R.lg },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56 },
   switchTitle: { ...qText.headline, color: C.ink },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S[3], minHeight: 44 },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S[3], minHeight: 44 },
   exerciseName: { ...qText.body, color: C.ink, flex: 1 },
   // bottom is set inline: just above the floating tab bar.

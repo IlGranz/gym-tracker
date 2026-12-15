@@ -201,3 +201,62 @@ export function detectPRs(setId: number): PRHit[] {
 function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+// ---------------------------------------------------------------------------
+// Records of a whole workout, and the weekly streak
+// ---------------------------------------------------------------------------
+
+/**
+ * Exercises where this workout beat the earlier ones (same rules as detectPRs,
+ * checked over all the workout's completed sets). A first workout of an exercise
+ * does not count.
+ */
+export function workoutRecordExercises(workoutId: number): string[] {
+  const rows = db.getAllSync<{ id: number; name: string; bodyweight: number }>(
+    `SELECT DISTINCT e.id, e.name, e.bodyweight FROM exercises e
+     JOIN workout_items wi ON wi.exercise_id = e.id
+     WHERE wi.workout_id = ?`,
+    workoutId,
+  );
+  const names: string[] = [];
+  for (const ex of rows) {
+    const all = exerciseSets(ex.id);
+    const mine = all.filter((s) => s.workout_id === workoutId);
+    const others = all.filter((s) => s.workout_id !== workoutId);
+    if (mine.length === 0 || others.length === 0) continue;
+    const prev = computeRecords(others);
+    const now = computeRecords(mine);
+    const beats = (key: keyof Records) => {
+      const v = now[key]?.value;
+      return v != null && (!prev[key] || v > prev[key]!.value);
+    };
+    if (beats('maxWeight') || beats('bestE1rm') || (ex.bodyweight && beats('maxReps'))) names.push(ex.name);
+  }
+  return names;
+}
+
+/** Monday 00:00 of the week containing the timestamp. */
+function weekStart(ts: number): number {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+
+/**
+ * Consecutive weeks (Monday to Sunday) with at least one finished workout.
+ * The current week counts when it already has one; until then the streak is
+ * still alive and counts the weeks before it.
+ */
+export function weeklyStreak(now = Date.now()): number {
+  const rows = db.getAllSync<{ started_at: number }>('SELECT started_at FROM workouts WHERE ended_at IS NOT NULL');
+  const weeks = new Set(rows.map((r) => weekStart(r.started_at)));
+  const cursor = new Date(weekStart(now));
+  if (!weeks.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 7);
+  let n = 0;
+  while (weeks.has(cursor.getTime())) {
+    n++;
+    cursor.setDate(cursor.getDate() - 7);
+  }
+  return n;
+}

@@ -13,7 +13,7 @@ import { WorkoutEditor, type SetCompletedInfo, type WorkoutStats } from '../comp
 import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
-import { detectPRs, type PRHit } from '../lib/stats';
+import { detectPRs, workoutRecordExercises, type PRHit } from '../lib/stats';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
 import { refreshWorkoutNotification } from '../lib/workoutLive';
@@ -118,6 +118,7 @@ export default function WorkoutScreen() {
     }
     const endedAt = timestamp();
     const volume = done.reduce((s, x) => s + (x.weight ?? 0) * (x.reps ?? 0), 0);
+    const records = workoutRecordExercises(workout.id);
     setPr(null);
     setFinished(true);
     setSummary([
@@ -125,6 +126,9 @@ export default function WorkoutScreen() {
       <QFinishBig key="time">{fmtDuration(endedAt - workout.started_at)}</QFinishBig>,
       <QFinishRow key="sets" label="Serie" value={String(done.length)} />,
       <QFinishRow key="volume" label="Volume" value={fmtVolume(volume)} />,
+      ...(records.length > 0
+        ? [<QFinishRow key="records" label="Record" value={records.length === 1 ? records[0] : `${records.length} esercizi`} />]
+        : []),
       <View key="actions" style={styles.summaryActions}>
         <QButton label="Continua allenamento" variant="soft" style={{ flex: 1 }} onPress={resume} />
         <QButton label="Salva" style={{ minWidth: 110 }} onPress={() => save(endedAt)} />
