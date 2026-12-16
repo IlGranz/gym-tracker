@@ -66,6 +66,7 @@ export default function RootLayout() {
           <Stack.Screen name="esercizio/[id]" options={{ title: 'Esercizio' }} />
           <Stack.Screen name="schede" options={{ title: 'Schede' }} />
           <Stack.Screen name="scheda/[id]" options={{ title: 'Scheda' }} />
+          <Stack.Screen name="informazioni" options={{ title: 'Informazioni' }} />
         </Stack>
         {/* The workout in progress, on every screen but its own. */}
         <ActiveWorkoutBar />

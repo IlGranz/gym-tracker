@@ -13,6 +13,7 @@ import { WorkoutEditor, type SetCompletedInfo, type WorkoutStats } from '../comp
 import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
 import { syncInBackground } from '../lib/sheets';
+import { clearRecordMarks, markOf, setRecordMark } from '../lib/recordMarks';
 import { detectPRs, setsVolume, workoutRecordExercises, type PRHit } from '../lib/stats';
 import { C, clay, clayInset, R, S, themed } from '../lib/theme';
 import { startRest, stopRest, useNow } from '../lib/timer';
@@ -90,6 +91,7 @@ export default function WorkoutScreen() {
   /** Saves the workout as it was when "Fine" was pressed; unfinished sets are dropped. */
   const save = (endedAt: number) => {
     finishWorkout(workout.id, endedAt);
+    clearRecordMarks();
     stopRest();
     refreshWorkoutNotification();
     syncInBackground();
@@ -139,6 +141,7 @@ export default function WorkoutScreen() {
 
   const discardNow = () => {
     deleteWorkout(workout.id);
+    clearRecordMarks();
     stopRest();
     refreshWorkoutNotification();
     leave();
@@ -147,6 +150,8 @@ export default function WorkoutScreen() {
   const onSetCompleted = (info: SetCompletedInfo) => {
     startRest(info.item.rest_sec, info.nextLabel);
     const hits = detectPRs(info.set.id);
+    // The set's medal (B V3): only for this session, the record of this moment.
+    setRecordMark(info.set.id, markOf(hits, true));
     if (hits.length === 0) return;
     // The outcome of the set's tap: a record.
     haptic('success');
@@ -176,6 +181,7 @@ export default function WorkoutScreen() {
           <WorkoutEditor
             workoutId={workout.id}
             onSetCompleted={onSetCompleted}
+            trackRecords
             onStats={setStats}
             header={(stats) => (
               <View style={styles.stats}>

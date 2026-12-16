@@ -162,7 +162,9 @@ export function exerciseSessions(exerciseId: number): SessionPoint[] {
 // PR detection while logging
 // ---------------------------------------------------------------------------
 
-export type PRHit = { label: string; value: string };
+/** One record a set beats. `kind` says which: the load (weight, or added weight on body-weight
+ *  work), the estimated 1RM, or the reps (body-weight work only). */
+export type PRHit = { kind: 'weight' | 'e1rm' | 'reps'; label: string; value: string };
 
 /**
  * Checks whether a just-completed set beats the exercise's previous records.
@@ -209,15 +211,15 @@ export function detectPRs(setId: number): PRHit[] {
 
   const est = e1rm(current.weight, current.reps, current.rir);
   if (beats(prev.max_weight, current.weight)) {
-    hits.push({ label: current.bodyweight ? 'Zavorra massima' : 'Peso massimo', value: `${round(current.weight!)} kg` });
+    hits.push({ kind: 'weight', label: current.bodyweight ? 'Zavorra massima' : 'Peso massimo', value: `${round(current.weight!)} kg` });
   }
   if (beats(prev.best_e1rm, est)) {
-    hits.push({ label: '1RM stimato', value: `${round(est!)} kg` });
+    hits.push({ kind: 'e1rm', label: '1RM stimato', value: `${round(est!)} kg` });
   }
   // Rep records only matter for body-weight work; for loaded lifts they would
   // fire every time the weight drops.
   if (current.bodyweight && beats(prev.max_reps, current.reps)) {
-    hits.push({ label: 'Ripetizioni massime', value: `${current.reps}` });
+    hits.push({ kind: 'reps', label: 'Ripetizioni massime', value: `${current.reps}` });
   }
   return hits;
 }

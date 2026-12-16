@@ -110,8 +110,8 @@ describe('with the database', () => {
       logWorkout(local(2026, 12, 4), [{ exercise: 'Panca piana', sets: [{ weight: 85, reps: 5, rir: 0 }] }]);
 
       expect(detectPRs(lastSetId())).toEqual([
-        { label: 'Peso massimo', value: '85 kg' },
-        { label: '1RM stimato', value: '99.2 kg' },
+        { kind: 'weight', label: 'Peso massimo', value: '85 kg' },
+        { kind: 'e1rm', label: '1RM stimato', value: '99.2 kg' },
       ]);
     });
 
@@ -127,7 +127,7 @@ describe('with the database', () => {
         { exercise: 'Leg extension', sets: [{ weight: 50, reps: 10, rir: 2 }] },
       ]);
       logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ reps: 10 }] }]);
-      expect(detectPRs(lastSetId())).toEqual([{ label: 'Ripetizioni massime', value: '10' }]);
+      expect(detectPRs(lastSetId())).toEqual([{ kind: 'reps', label: 'Ripetizioni massime', value: '10' }]);
 
       logWorkout(local(2026, 12, 6), [{ exercise: 'Leg extension', sets: [{ weight: 40, reps: 15, rir: 2 }] }]);
       expect(detectPRs(lastSetId()).map((h) => h.label)).not.toContain('Ripetizioni massime');
@@ -136,7 +136,7 @@ describe('with the database', () => {
     it('calls extra load on body-weight exercises "Zavorra massima"', () => {
       logWorkout(local(2026, 12, 1), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 5, reps: 8 }] }]);
       logWorkout(local(2026, 12, 4), [{ exercise: 'Trazioni', bodyweight: true, sets: [{ weight: 10, reps: 6 }] }]);
-      expect(detectPRs(lastSetId())[0]).toEqual({ label: 'Zavorra massima', value: '10 kg' });
+      expect(detectPRs(lastSetId())[0]).toEqual({ kind: 'weight', label: 'Zavorra massima', value: '10 kg' });
     });
 
     it('ignores warm-ups and sets not done, before and now', () => {

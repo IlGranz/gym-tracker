@@ -2,6 +2,7 @@ import { GymEmpty } from './GymMascot';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { showAlert } from '../lib/alert';
 import { fmtNum, fmtRest, parseNum } from '../lib/format';
 import {
@@ -19,8 +20,9 @@ import {
   workoutItems,
   workoutSets,
 } from '../lib/repo';
+import { recheckRecordMark, setRecordMark, useRecordMark, type RecordMark } from '../lib/recordMarks';
 import { setsVolume } from '../lib/stats';
-import { C, R, S, themed } from '../lib/theme';
+import { C, getAppTheme, R, S, themed } from '../lib/theme';
 import { onWorkoutDataChanged } from '../lib/workoutLive';
 import type { RecordOrigin } from '../lib/recordMotion';
 import type { SetRow, WorkoutItem } from '../lib/types';
@@ -53,8 +55,11 @@ export function WorkoutEditor({
   header,
   footer,
   onStats,
+  trackRecords = false,
 }: {
   workoutId: number;
+  /** The live workout: completed sets that beat a record carry a medal (lib/recordMarks). */
+  trackRecords?: boolean;
   onSetCompleted?: (info: SetCompletedInfo) => void;
   header?: (stats: WorkoutStats) => ReactNode;
   footer?: ReactNode;
@@ -138,6 +143,7 @@ export function WorkoutEditor({
           onMove={handleMove}
           onChanged={reload}
           onCompleted={handleCompleted}
+          trackRecords={trackRecords}
         />
       ))}
       <Button title="Aggiungi esercizio" icon="add" variant="secondary" onPress={() => setPickerOpen(true)} />
@@ -178,6 +184,7 @@ type ExerciseCardProps = {
   onMove: (itemId: number, dir: -1 | 1) => void;
   onChanged: () => void;
   onCompleted: (set: SetRow, origin: RecordOrigin) => void;
+  trackRecords: boolean;
 };
 
 /**
@@ -194,10 +201,11 @@ const ExerciseCard = memo(
     a.canMoveDown === b.canMoveDown &&
     a.onMove === b.onMove &&
     a.onChanged === b.onChanged &&
-    a.onCompleted === b.onCompleted,
+    a.onCompleted === b.onCompleted &&
+    a.trackRecords === b.trackRecords,
 );
 
-function ExerciseCardView({ item, sets, previous, canMoveUp, canMoveDown, onMove, onChanged, onCompleted }: ExerciseCardProps) {
+function ExerciseCardView({ item, sets, previous, canMoveUp, canMoveDown, onMove, onChanged, onCompleted, trackRecords }: ExerciseCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { haptic } = useQ();
   // Sets already there when the card appeared; any other set was added on screen and unfolds.
@@ -319,6 +327,7 @@ function ExerciseCardView({ item, sets, previous, canMoveUp, canMoveDown, onMove
             joinBottom={joins(sets[i + 1])}
             onChanged={onChanged}
             onCompleted={onCompleted}
+            trackRecords={trackRecords}
           />
           );
           return initialIds.has(s.id) ? row : <UnfoldIn key={s.id}>{row}</UnfoldIn>;
@@ -352,6 +361,7 @@ type SetRowProps = {
   joinBottom: boolean;
   onChanged: () => void;
   onCompleted: (set: SetRow, origin: RecordOrigin) => void;
+  trackRecords: boolean;
 };
 
 /** A row renders again only when its own set or neighbours changed. */
@@ -365,10 +375,11 @@ const SetRowView = memo(
     a.joinTop === b.joinTop &&
     a.joinBottom === b.joinBottom &&
     a.onChanged === b.onChanged &&
-    a.onCompleted === b.onCompleted,
+    a.onCompleted === b.onCompleted &&
+    a.trackRecords === b.trackRecords,
 );
 
-function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onChanged, onCompleted }: SetRowProps) {
+function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onChanged, onCompleted, trackRecords }: SetRowProps) {
   // Inputs keep their own text so partial values like "82," are not lost.
   const [weight, setWeight] = useState(fmtNum(set.weight));
   const [reps, setReps] = useState(set.reps == null ? '' : String(set.reps));
@@ -376,6 +387,8 @@ function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onCha
   const [rir, setRir] = useState(fmtNum(set.rir));
   const done = set.done === 1;
   const { haptic } = useQ();
+  const mark = useRecordMark(set.id);
+  const medal = trackRecords && done && !set.warmup ? mark : undefined;
 
   const save = (w: string, r: string, ri: string) => {
     const repsNum = parseNum(r);
@@ -384,11 +397,14 @@ function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onCha
       reps: repsNum == null ? null : Math.round(repsNum),
       rir: parseNum(ri),
     });
+    // A correction of a completed set: its medal follows the new values, without moving.
+    if (trackRecords && done && !set.warmup) recheckRecordMark(set.id);
   };
 
   const toggle = () => {
     if (done) {
       setDone(set.id, false);
+      if (trackRecords) setRecordMark(set.id, null);
       onChanged();
       return;
     }
@@ -439,15 +455,19 @@ function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onCha
         onLongPress={confirmRemove}
         style={styles.cSet}
         hitSlop={6}
-        accessibilityLabel={set.warmup ? 'Riscaldamento' : `Serie ${number}`}
+        accessibilityLabel={set.warmup ? 'Riscaldamento' : medal ? `Serie ${number}, record personale` : `Serie ${number}`}
       >
-        <Text style={[styles.setNum, set.warmup ? styles.warmupNum : null]}>{set.warmup ? 'W' : number}</Text>
+        {medal ? (
+          <RecordMedal number={number} mark={medal} />
+        ) : (
+          <Text style={[styles.setNum, set.warmup ? styles.warmupNum : null]}>{set.warmup ? 'W' : number}</Text>
+        )}
       </Pressable>
       <Text style={[styles.prev, styles.cPrev]} numberOfLines={1}>
         {prevText}
       </Text>
       <TextInput
-        style={[styles.input, styles.cKg]}
+        style={[styles.input, styles.cKg, medal?.weight ? styles.goldValue : null]}
         value={weight}
         onChangeText={(t) => {
           setWeight(t);
@@ -499,10 +519,47 @@ function SetRowInner({ set, number, prev, bodyweight, joinTop, joinBottom, onCha
   );
 }
 
+/** The record's gold: the medal, its number and the weight that is the record. Fixed colors, the
+ *  same in both themes; only the star follows the theme (its own image per theme, as in the banner). */
+const GOLD = {
+  medal: '#F3CF70',
+  ink: '#543808',
+  value: '#F9D77D',
+  border: 'rgba(228,187,93,0.59)',
+  shadow: '0 3px 5px rgba(0,0,0,0.4), inset 1px 1px 2px #FFF1AD, inset -1px -2px 3px rgba(171,101,27,0.6)',
+};
+const STARS = { gymYellow: require('../../assets/g1/star.png'), gymBlue: require('../../assets/g1/star-blue.png') };
+/** Medals that already landed: a row drawn again (or remounted) does not bounce twice. */
+const landed = new Set<number>();
+
+/** B V3: the set number on a gold medal, with the theme's star. It lands with a small bounce
+ *  when the set was just ticked (not after a correction, nor with reduced motion). */
+function RecordMedal({ number, mark }: { number: number; mark: RecordMark }) {
+  const { reduce } = useQ();
+  const bounce = mark.reveal > 0 && !reduce && !landed.has(mark.reveal);
+  const scale = useSharedValue(bounce ? 0.76 : 1);
+  const star = useSharedValue(bounce ? 0 : 1);
+  useEffect(() => {
+    if (!bounce) return;
+    landed.add(mark.reveal);
+    const curve = Easing.bezier(0.15, 0.7, 0.25, 1);
+    scale.value = withSequence(withTiming(1.09, { duration: 195, easing: curve }), withTiming(1, { duration: 105, easing: curve }));
+    star.value = withDelay(130, withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) }));
+  }, [bounce, mark.reveal, scale, star]);
+  const medalStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const starStyle = useAnimatedStyle(() => ({ opacity: star.value, transform: [{ scale: 0.75 + 0.25 * star.value }] }));
+  return (
+    <Animated.View style={[styles.medal, medalStyle]}>
+      <Text style={styles.medalNum}>{number}</Text>
+      <Animated.Image source={STARS[getAppTheme()]} fadeDuration={0} style={[styles.medalStar, starStyle]} />
+    </Animated.View>
+  );
+}
+
 const styles = themed(() => StyleSheet.create({
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: S[2] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2] },
-  exName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  exName: { ...qText.headline, ...qFont('700'), color: C.ink, flexShrink: 1 },
   target: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   menuBtn: { width: 44, height: 44, marginTop: -S[2], marginRight: -S[3], alignItems: 'center', justifyContent: 'center' },
   sheet: { gap: S[4], paddingBottom: S[2] },
@@ -540,7 +597,11 @@ const styles = themed(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cSet: { width: 32 },
+  cSet: { width: 32, alignItems: 'center' },
+  medal: { width: 32, height: 32, borderRadius: 16, backgroundColor: GOLD.medal, alignItems: 'center', justifyContent: 'center', boxShadow: GOLD.shadow },
+  medalNum: { ...qFont('800'), fontSize: 18, lineHeight: 22, color: GOLD.ink, fontVariant: ['tabular-nums'] },
+  medalStar: { position: 'absolute', width: 21, height: 21, left: 15, top: 17 },
+  goldValue: { ...qFont('800'), color: GOLD.value, borderColor: GOLD.border },
   cPrev: { flex: 1 },
   cKg: { width: 58 },
   cReps: { width: 50 },

@@ -12,7 +12,7 @@ import { lastWorkoutByRoutine, listRoutinesWithSizes, nextRoutineId, startWorkou
 import { weeklyStreak } from '../../lib/stats';
 import { useFreshData } from '../../lib/useFreshData';
 import { C, routineColor, S, themed } from '../../lib/theme';
-import { QButton, QHalo, QSheet, qTabBarSpace, qText } from 'quiete';
+import { QButton, QHalo, QSheet, qFont, qTabBarSpace, qText } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 const SHOW_STREAK = false;
@@ -130,7 +130,7 @@ const styles = themed(() => StyleSheet.create({
   streakNumber: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  routineName: { ...qText.headline, color: C.ink, flexShrink: 1 },
+  routineName: { ...qText.headline, ...qFont('700'), color: C.ink, flexShrink: 1 },
   sheet: { gap: S[4], paddingBottom: S[2] },
   sheetTitle: { ...qText.title2, color: C.ink },
   sheetText: { ...qText.body, color: C.inkMuted },

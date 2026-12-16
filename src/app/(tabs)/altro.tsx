@@ -3,7 +3,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import * as Updates from 'expo-updates';
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +33,7 @@ import {
 import { APP_THEMES, C, R, S, setAppTheme, themed, useAppTheme } from '../../lib/theme';
 import { QBreathe, QField, QHapticTester, QLoadingButton, QSegment, QStepper, QSwitch, qTabBarSpace, qText, QToast, QUnfold, useQ } from 'quiete';
 import { useTopBarSpace } from '../../components/AppHeader';
+import { versionText } from '../../lib/version';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -352,6 +352,7 @@ export default function SettingsScreen() {
         </View>
         <Button title="Importa allenamenti (file JSON)" small block variant="ghost" style={{ marginTop: S[3] }} onPress={pickImport} />
 
+        <Button title="Informazioni" small block variant="secondary" style={{ marginTop: S[6] }} onPress={() => router.push('/informazioni')} />
         <Muted style={styles.version}>{versionText()}</Muted>
       </ScrollView>
       <View style={[styles.toast, { bottom: qTabBarSpace(insets.bottom) - S[2] + barSpace }]} pointerEvents="box-none">
@@ -380,15 +381,6 @@ function ToggleRow({ title, open, onPress }: { title: string; open: boolean; onP
   );
 }
 
-/** Which code is running: the one built into the APK, or an update from EAS Update. */
-function versionText(): string {
-  if (!Updates.isEnabled) return 'Versione di sviluppo';
-  const version = `Versione ${Updates.runtimeVersion ?? '?'}`;
-  const at = Updates.createdAt;
-  if (Updates.isEmbeddedLaunch || !at) return `${version} · codice dell'installazione`;
-  return `${version} · aggiornamento del ${fmtShortDate(at.getTime())} alle ${fmtTime(at.getTime())}`;
-}
-
 function readStatus(): string {
   if (!isConfigured()) return 'Non collegato.';
   const p = pendingCounts();
@@ -409,5 +401,5 @@ const styles = themed(() => StyleSheet.create({
   exerciseName: { ...qText.body, color: C.ink, flex: 1 },
   // bottom is set inline: just above the floating tab bar.
   toast: { position: 'absolute', left: S[4], right: S[4] },
-  version: { marginTop: S[6], textAlign: 'center' },
+  version: { marginTop: S[3], textAlign: 'center' },
 }));
