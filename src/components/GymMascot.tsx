@@ -1,5 +1,7 @@
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { qText } from 'quiete';
+import { QMascotMotion, qText } from 'quiete';
+import { motion } from '../../assets/motion/motion';
+import { useScreenFocused } from '../lib/useScreenFocused';
 import { C, S, themed, useAppTheme } from '../lib/theme';
 
 // The approved empty-state illustrations (4:3, transparent). They are decorative: the title says
@@ -12,9 +14,9 @@ const art = {
 };
 
 // Poses (1024 px, square) for the places that have no dedicated illustration: search without
-// results, a list that is only empty for now.
+// results, a list that is only empty for now. The idle pose is not here: it breathes, blinks and
+// bounces when tapped (assets/motion, QMascotMotion), and rests on the first frame of that motion.
 const poses = {
-  idle: require('../../assets/poses/weights-idle.png'),
   welcome: require('../../assets/poses/weights-welcome.png'),
   focused: require('../../assets/poses/weights-focused.png'),
   attention: require('../../assets/poses/weights-attention.png'),
@@ -23,11 +25,14 @@ const poses = {
 type Variant = 'schede' | 'record' | 'storico' | 'pose';
 const WIDTH = { schede: 166, record: 154, storico: 98, pose: 96 };
 
-export function GymEmpty({ title, text, variant, pose = 'idle' }: { title: string; text?: string; variant: Variant; pose?: keyof typeof poses }) {
+export function GymEmpty({ title, text, variant, pose = 'idle' }: { title: string; text?: string; variant: Variant; pose?: keyof typeof poses | 'idle' }) {
   const theme = useAppTheme();
   const { width: screenWidth, fontScale } = useWindowDimensions();
-  const source = variant === 'pose' ? poses[pose] : variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
-  const image = <Image accessible={false} importantForAccessibility="no" resizeMode="contain" source={source} style={{ width: WIDTH[variant], height: variant === 'pose' ? WIDTH[variant] : WIDTH[variant] * 0.75, maxWidth: '100%' }} />;
+  const focused = useScreenFocused();
+  const source = variant === 'pose' ? (pose === 'idle' ? undefined : poses[pose]) : variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
+  const image = variant === 'pose' && pose === 'idle'
+    ? <QMascotMotion motion={motion} size={WIDTH.pose} paused={!focused} tapHappy />
+    : <Image accessible={false} importantForAccessibility="no" resizeMode="contain" source={source} style={{ width: WIDTH[variant], height: variant === 'pose' ? WIDTH[variant] : WIDTH[variant] * 0.75, maxWidth: '100%' }} />;
 
   if (variant === 'storico') {
     // Mascot on the left, texts on the right; narrow screens or large system text stack them.
