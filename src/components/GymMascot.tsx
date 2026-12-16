@@ -1,5 +1,5 @@
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { QMascotMotion, qText } from 'quiete';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { QMascot, QMascotMotion, qText } from 'quiete';
 import { motion } from '../../assets/motion/motion';
 import { useScreenFocused } from '../lib/useScreenFocused';
 import { C, S, themed, useAppTheme } from '../lib/theme';
@@ -29,10 +29,10 @@ export function GymEmpty({ title, text, variant, pose = 'idle' }: { title: strin
   const theme = useAppTheme();
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const focused = useScreenFocused();
-  const source = variant === 'pose' ? (pose === 'idle' ? undefined : poses[pose]) : variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
+  const source = variant === 'pose' ? (pose === 'idle' ? 0 : poses[pose]) : variant === 'storico' ? (theme === 'gymYellow' ? art.storicoGiallo : art.storicoBlu) : art[variant];
   const image = variant === 'pose' && pose === 'idle'
     ? <QMascotMotion motion={motion} size={WIDTH.pose} paused={!focused} tapHappy />
-    : <Image accessible={false} importantForAccessibility="no" resizeMode="contain" source={source} style={{ width: WIDTH[variant], height: variant === 'pose' ? WIDTH[variant] : WIDTH[variant] * 0.75, maxWidth: '100%' }} />;
+    : <QMascot source={source} size={WIDTH[variant]} ratio={variant === 'pose' ? 1 : 4 / 3} paused={!focused} style={{ maxWidth: '100%' }} />;
 
   if (variant === 'storico') {
     // Mascot on the left, texts on the right; narrow screens or large system text stack them.
