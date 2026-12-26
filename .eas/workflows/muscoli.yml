@@ -10,4 +10,4 @@ jobs:
     params:
       branch: dev-muscoli-pr14-4702191
       platform: android
-      message: "Mappa muscolare - PR 14 - 4702191"
+      message: "Muscoli V3 · Revisione 2"

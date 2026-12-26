@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import {
-  Animated,
+  type DimensionValue,
   Modal,
   Pressable,
   ScrollView,
@@ -10,9 +10,18 @@ import {
   View,
   useWindowDimensions,
   StyleSheet,
-  Easing,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  runOnJS,
+  useSharedValue,
+  useAnimatedStyle,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
+import { Canvas, Fill, LinearGradient, RadialGradient, vec } from '@shopify/react-native-skia';
 import { QChip, QIconButton, qText } from 'quiete';
 import { useTopBarSpace } from '../components/AppHeader';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
@@ -48,127 +57,246 @@ const styles = themed(() =>
     group: { gap: 10, paddingHorizontal: 16, paddingTop: 14 },
   }),
 );
+const green = '#bdda95',
+  blue = '#84c9f3';
+const lift = {
+  backgroundColor: '#161b1f',
+  borderRadius: 26,
+  boxShadow: '0px 5px 12px #00000066, inset 0px 1px 1px #ffffff12',
+};
 function Detail({
   stats,
   id,
   focus,
   close,
   edit,
+  backRef,
 }: {
   stats: Summary;
   id: number;
   focus?: Focus;
   close: () => void;
   edit: () => void;
+  backRef: { current: (() => void) | null };
 }) {
   const { width, height } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
   const { plans, direct, indirect, sessions, name } = stats[id];
   const [expanded, setExpanded] = useState<number | undefined>(plans[0]?.id);
-  const [progress] = useState(() => new Animated.Value(0));
-  const h = Math.min(height * 0.32, width * 0.83);
-  const canvasWidth = Math.min(360, width);
-  const w = focus ? Math.min(width * focus.scale, h * focus.scale * 1.5) : 0;
+  const maximum = Math.max(1, ...plans.map((p) => p.direct + p.indirect));
+  const hero = height * (height < 620 ? 0.45 : 0.42);
+  const progress = useSharedValue(0),
+    sheet = useSharedValue(0);
+  const closing = useRef(false);
   useEffect(() => {
-    const motion = Animated.timing(progress, {
-      toValue: 1,
-      duration: 620,
-      easing: Easing.inOut(Easing.cubic),
-      useNativeDriver: true,
-    });
-    motion.start();
-    return () => motion.stop();
-  }, [progress]);
-  const interp = (a: number, b: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
-  const dismiss = () =>
-    Animated.timing(progress, { toValue: 0, duration: 290, useNativeDriver: true }).start(({ finished }) => {
-      if (finished) close();
-    });
+    progress.set(withTiming(1, { duration: 640, easing: Easing.bezier(0.333, 0, 0.667, 1) }));
+    sheet.set(withDelay(190, withTiming(1, { duration: 420, easing: Easing.bezier(0.18, 0.84, 0.27, 1) })));
+  }, [progress, sheet]);
+  const dismiss = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    sheet.set(withTiming(0, { duration: 250 }));
+    progress.set(
+      withTiming(0, { duration: 350, easing: Easing.bezier(0.333, 0, 0.667, 1) }, (done) => {
+        if (done) runOnJS(close)();
+      }),
+    );
+  }, [progress, sheet, close]);
+  useEffect(() => {
+    backRef.current = dismiss;
+    return () => {
+      backRef.current = null;
+    };
+  }, [backRef, dismiss]);
+  const reveal = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value * 2) }));
+  const panelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (height - hero + 30) * (1 - sheet.value) }],
+  }));
+  const hud = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const dragY = useRef(0);
   return (
-    <>
-      <View style={[styles.row, { paddingHorizontal: 16 }]}>
-        <QIconButton
-          flat
-          color={C.accentInk}
-          label="Indietro"
-          icon={(color, size) => <Ionicons name="chevron-back" size={size} color={color} />}
-          onPress={dismiss}
-        />
-        <Text style={[styles.title, { flex: 1, textAlign: 'center' }]}>{name}</Text>
-        <QIconButton
-          flat
-          color={C.accentInk}
-          label="Modifica frequenze"
-          icon={(color, size) => <Ionicons name="pencil-outline" size={size} color={color} />}
-          onPress={edit}
-        />
-      </View>
+    <View style={{ flex: 1 }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#090b0d' }, reveal]}>
+        <Canvas style={{ width, height: hero }}>
+          <Fill>
+            <RadialGradient c={vec(width * 0.5, hero * 0.7)} r={width * 0.79} colors={['#2b3637', '#0d1012']} />
+          </Fill>
+        </Canvas>
+      </Animated.View>
       {focus && (
-        <View style={{ height: h, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View
-            style={{
-              width: canvasWidth,
-              height: (canvasWidth * 1000) / 480,
-              transform: [
-                { translateX: interp(0, (0.5 - focus.cx) * w) },
-                { translateY: interp(0, ((0.5 - focus.cy) * w * 1000) / 480) },
-                { scale: interp((0.48 * h) / canvasWidth, w / canvasWidth) },
-              ],
-            }}
-          >
-            <Figure source={focus.pose} width={canvasWidth} stats={stats} selected={id} />
-          </Animated.View>
-        </View>
+        <Figure source={focus.pose} width={width} stats={stats} camera={{ focus, progress, height, hero }} />
       )}
-      <Animated.ScrollView
-        style={{ flex: 1, transform: [{ translateY: interp(130, 0) }], opacity: interp(0, 1) }}
-        contentContainerStyle={[styles.group, { paddingBottom: 30 }]}
-      >
-        <Card style={styles.row}>
-          {[
-            [direct, 'Serie dirette', '#bdda95'],
-            [indirect, 'Serie indirette', C.accentInk],
-            [sessions, sessions === 1 ? 'Seduta' : 'Sedute', C.ink],
-          ].map(([n, label, color]) => (
-            <View key={label} style={{ alignItems: 'center', flex: 1 }}>
-              <Text style={[styles.title, { fontSize: 24, lineHeight: 32, color: String(color) }]}>{n}</Text>
-              <Muted>{label}</Muted>
-            </View>
-          ))}
-        </Card>
-        <SectionTitle>Settimana tipo</SectionTitle>
-        {plans.length === 0 && <Muted>Nessun esercizio associato nelle schede attive.</Muted>}
-        {plans.map((p) => (
-          <Card key={p.id} style={{ gap: 10 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: expanded === p.id }}
-              onPress={() => setExpanded(expanded === p.id ? undefined : p.id)}
-              style={styles.row}
-            >
-              <Text style={styles.label}>
-                {p.name} ×{p.count}
-              </Text>
-              <Text style={[styles.title, { color: '#bdda95' }]}>{p.direct}</Text>
-              <Text style={styles.link}>
-                {p.indirect} {expanded === p.id ? '⌃' : '⌄'}
-              </Text>
-            </Pressable>
-            {expanded === p.id &&
-              p.rows.map((r) => (
-                <View style={styles.row} key={r.id}>
-                  <Text style={styles.label}>{r.name}</Text>
-                  <Text style={{ color: r.primary ? '#bdda95' : C.accentInk }}>
-                    {r.sets}{' '}
-                    {r.primary ? (r.sets === 1 ? 'diretta' : 'dirette') : r.sets === 1 ? 'indiretta' : 'indirette'}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, reveal]}>
+        <Canvas style={{ width, height: hero }}>
+          <Fill>
+            <LinearGradient
+              start={vec(0, 0)}
+              end={vec(0, hero)}
+              positions={[0, 0.13, 0.34, 0.78, 1]}
+              colors={['#0b0c0e', '#0b0c0e99', '#0b0c0e00', '#12161900', '#121619']}
+            />
+          </Fill>
+        </Canvas>
+      </Animated.View>
+      <Animated.View style={[styles.row, { position: 'absolute', top: safe.top + 10, left: 14, right: 14 }, hud]}>
+        <Pressable
+          style={[lift, details.circle]}
+          accessibilityRole="button"
+          accessibilityLabel="Indietro"
+          onPress={dismiss}
+        >
+          <Ionicons name="chevron-back" size={21} color={C.accentInk} />
+        </Pressable>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[styles.title, lift, { paddingVertical: 10, paddingHorizontal: 19, flexShrink: 1, fontSize: 16 }]}
+        >
+          {name}
+        </Text>
+        <Pressable
+          style={[lift, details.circle]}
+          accessibilityRole="button"
+          accessibilityLabel="Modifica frequenze"
+          onPress={edit}
+        >
+          <Ionicons name="pencil-outline" size={20} color={C.accentInk} />
+        </Pressable>
+      </Animated.View>
+      <Animated.View style={[details.sheet, { top: hero - 18 }, panelStyle]}>
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="Torna al corpo"
+          onAccessibilityTap={dismiss}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            dragY.current = e.nativeEvent.pageY;
+          }}
+          onResponderRelease={(e) => {
+            if (e.nativeEvent.pageY - dragY.current >= -8) dismiss();
+          }}
+          style={{ height: 32, justifyContent: 'center', alignItems: 'center' }}
+        >
+          <View style={{ width: 42, height: 4, backgroundColor: '#42494e', borderRadius: 5 }} />
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: safe.bottom + 30 }}>
+          <View style={{ flexDirection: 'row', marginBottom: 20 }}>
+            {[
+              [direct, 'Serie dirette', green],
+              [indirect, 'Serie indirette', blue],
+              [sessions, sessions === 1 ? 'Seduta' : 'Sedute', C.ink],
+            ].map(([n, label, color], i) => (
+              <View
+                key={label}
+                style={{ alignItems: 'center', flex: 1, borderLeftWidth: i ? 1 : 0, borderColor: '#2d3439' }}
+              >
+                <Text
+                  style={[
+                    styles.title,
+                    { fontSize: height < 620 ? 22 : 29, lineHeight: 37, color: String(color) },
+                  ]}
+                >
+                  {n}
+                </Text>
+                <Text style={[details.note, { color: '#bdc6cc' }]}>{label}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.title, { fontSize: 17 }]}>Settimana tipo</Text>
+            <Text style={details.note}>
+              {plans.length} {plans.length === 1 ? 'scheda' : 'schede'}
+            </Text>
+          </View>
+          {plans.map((p) => {
+            const active = expanded === p.id;
+            return (
+              <View style={details.card} key={p.id}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: active }}
+                  onPress={() => setExpanded(active ? undefined : p.id)}
+                  style={[styles.row, { minHeight: 60, gap: 12 }]}
+                >
+                  <Text style={[styles.title, { fontSize: 13, width: '29%' }]}>
+                    {p.name}
+                    {p.count > 1 ? ' ×' + p.count : ''}
                   </Text>
-                </View>
-              ))}
-          </Card>
-        ))}
-      </Animated.ScrollView>
-    </>
+                  <View style={[styles.track, { height: 8, backgroundColor: '#272e32', flexDirection: 'row' }]}>
+                    <View
+                      style={{
+                        width: ((100 * p.direct) / maximum + '%') as DimensionValue,
+                        backgroundColor: '#aac884',
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: ((100 * p.indirect) / maximum + '%') as DimensionValue,
+                        backgroundColor: '#76bce5',
+                      }}
+                    />
+                  </View>
+                  <Text style={[styles.title, { fontSize: 13, color: green }]}>
+                    {p.direct}
+                    <Text style={{ color: '#65707a' }}> · </Text>
+                    <Text style={{ color: blue }}>{p.indirect}</Text>
+                  </Text>
+                  <Ionicons name={active ? 'chevron-down' : 'chevron-forward'} size={15} color="#a6b0ba" />
+                </Pressable>
+                {active &&
+                  p.rows.map((r) => (
+                    <View
+                      key={r.id}
+                      style={[styles.row, { borderTopWidth: 1, borderColor: '#ffffff0d', paddingVertical: 11 }]}
+                    >
+                      <Text style={[styles.label, { fontSize: 13 }]}>{r.name}</Text>
+                      <Text style={[styles.title, { fontSize: 12, color: r.primary ? green : blue }]}>
+                        {r.sets}{' '}
+                        {r.primary
+                          ? r.sets === 1
+                            ? 'diretta'
+                            : 'dirette'
+                          : r.sets === 1
+                            ? 'indiretta'
+                            : 'indirette'}
+                      </Text>
+                    </View>
+                  ))}
+              </View>
+            );
+          })}
+          <Text style={[details.note, { marginTop: 14 }]}>
+            {plans.length
+              ? 'Apri una scheda per vedere gli esercizi. Le serie includono tutte le sedute della settimana tipo.'
+              : 'Nelle schede selezionate nessun esercizio è associato a questo gruppo muscolare.'}
+          </Text>
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }
+const details = StyleSheet.create({
+  circle: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 29,
+    borderTopRightRadius: 29,
+    backgroundColor: '#15191c',
+    boxShadow: 'inset 0px 2px 2px #ffffff0f, 0px -10px 38px #05070850',
+  },
+  card: {
+    borderRadius: 19,
+    backgroundColor: '#101315',
+    paddingHorizontal: 14,
+    marginTop: 12,
+    boxShadow: 'inset 1px 2px 6px #00000055, 0px 1px 1px #ffffff10',
+  },
+  note: { ...qText.caption, fontSize: 12, color: '#a6afb6', lineHeight: 18 },
+});
 
 export default function MusclesScreen() {
   const top = useTopBarSpace(),
@@ -203,7 +331,9 @@ export default function MusclesScreen() {
     setWeek(loadWeek());
     setPanel(null);
   }
-  const close = () => setPanel(null);
+  const close = useCallback(() => setPanel(null), []);
+  const backRef = useRef<(() => void) | null>(null);
+  const sessions = week.reduce((n, p) => n + p.count, 0);
   const openWeek = () => setPanel({ kind: 'week' });
   if (!week.length)
     return (
@@ -217,12 +347,38 @@ export default function MusclesScreen() {
       <ScrollView
         contentContainerStyle={[styles.group, { paddingTop: top, paddingBottom: safe.bottom + bottom + 24 }]}
       >
-        <Card style={{ gap: 10 }}>
-          <View style={styles.row}>
-            <Text style={styles.title}>Settimana tipo</Text>
-            <Button small variant="ghost" icon="pencil-outline" title="Frequenze" onPress={openWeek} />
+        <Card
+          style={{
+            gap: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: '#141719',
+            borderRadius: 24,
+          }}
+        >
+          <View style={[styles.row, { marginHorizontal: -6 }]}>
+            <QIconButton
+              flat
+              color={C.accentInk}
+              label="Come funziona"
+              icon={(color, size) => <Ionicons name="information-circle-outline" size={size} color={color} />}
+              onPress={() =>
+                Alert.alert(
+                  'Settimana tipo',
+                  'Tocca le schede per includerle o escluderle. Con la matita imposti la frequenza. Il colore indica le serie dirette. Trascina il corpo per ruotarlo e tocca un muscolo per vedere gli esercizi.',
+                )
+              }
+            />
+            <Text style={[styles.title, { fontSize: 16 }]}>Settimana tipo</Text>
+            <QIconButton
+              flat
+              color={C.accentInk}
+              label="Modifica frequenze"
+              icon={(color, size) => <Ionicons name="pencil-outline" size={size} color={color} />}
+              onPress={openWeek}
+            />
           </View>
-          <View style={styles.wrap}>
+          <View style={[styles.wrap, { gap: 6 }]}>
             {week.map((p) => (
               <Pressable
                 key={p.id}
@@ -231,25 +387,42 @@ export default function MusclesScreen() {
                 onPress={() => count(p.id, p.count ? 0 : 1)}
                 style={{
                   flexGrow: 1,
-                  flexBasis: 66,
+                  flexBasis: 65,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minHeight: 44,
-                  borderRadius: 14,
+                  minHeight: 40,
+                  borderRadius: 13,
                   backgroundColor: p.count ? C.accentSoft : C.surface,
                   borderWidth: 1,
-                  borderColor: p.count ? C.accentSoft : C.line,
+                  borderColor: p.count ? '#204462' : C.line,
+                  boxShadow: p.count
+                    ? 'inset 2px 3px 6px #00000055, inset -1px -1px 2px #ffffff0a'
+                    : 'inset 1px 1px 3px #00000033',
                 }}
               >
-                <Text style={{ ...qText.caption, color: p.count ? C.accentInk : C.inkMuted, textAlign: 'center' }}>
+                <Text
+                  style={{
+                    ...qText.caption,
+                    fontSize: 13,
+                    color: p.count ? C.accentInk : C.inkMuted,
+                    textAlign: 'center',
+                  }}
+                >
                   {p.name}
                   {p.count > 1 ? ' ×' + p.count : ''}
                 </Text>
               </Pressable>
             ))}
           </View>
-          <MuscleBody stats={stats} onPick={pick} onReady={ready} />
-          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          <View style={{ marginHorizontal: -8 }}>
+            <MuscleBody stats={stats} onPick={pick} onReady={ready} />
+          </View>
+          <View
+            style={[
+              styles.row,
+              { flexWrap: 'wrap', borderTopWidth: 1, borderColor: '#ffffff09', paddingTop: 13, paddingBottom: 6 },
+            ]}
+          >
             {['0', '1–3', '4–6', '7–9', '10+ serie'].map((l, i) => (
               <View key={l} style={[styles.row, { gap: 4 }]}>
                 <View style={{ backgroundColor: palette[i], width: 12, height: 12, borderRadius: 4 }} />
@@ -258,9 +431,36 @@ export default function MusclesScreen() {
             ))}
           </View>
         </Card>
-        <Muted>
-          Trascina per ruotare. Tocca un muscolo per ingrandirlo. Il colore indica le serie dirette programmate.
-        </Muted>
+        <View style={[styles.row, { marginTop: 8 }]}>
+          <SectionTitle>Volume settimanale</SectionTitle>
+          <Muted>
+            {sessions} {sessions === 1 ? 'seduta' : 'sedute'}
+          </Muted>
+        </View>
+        <Card>
+          {stats
+            .slice(1)
+            .sort((a, b) => b.direct - a.direct)
+            .map((r) => (
+              <Pressable
+                key={r.id}
+                accessibilityRole="button"
+                style={[styles.row, { minHeight: 48 }]}
+                onPress={() => {
+                  setPanel({ kind: 'muscle', id: r.id });
+                  choose.current(r.id);
+                }}
+              >
+                <Text style={styles.label}>{r.name}</Text>
+                <View style={styles.track}>
+                  <View
+                    style={{ height: 7, width: `${(100 * r.direct) / max}%`, backgroundColor: tint(r.direct) }}
+                  />
+                </View>
+                <Text style={styles.title}>{r.direct} ›</Text>
+              </Pressable>
+            ))}
+        </Card>
         <Card style={{ gap: 6 }}>
           <Pressable
             onPress={() => setMapping(!mapping)}
@@ -294,40 +494,28 @@ export default function MusclesScreen() {
               </Pressable>
             ))}
         </Card>
-        <SectionTitle>Volume settimanale</SectionTitle>
-        <Card>
-          {stats
-            .slice(1)
-            .sort((a, b) => b.direct - a.direct)
-            .map((r) => (
-              <Pressable
-                key={r.id}
-                accessibilityRole="button"
-                style={[styles.row, { minHeight: 48 }]}
-                onPress={() => {
-                  setPanel({ kind: 'muscle', id: r.id });
-                  choose.current(r.id);
-                }}
-              >
-                <Text style={styles.label}>{r.name}</Text>
-                <View style={styles.track}>
-                  <View
-                    style={{ height: 7, width: `${(100 * r.direct) / max}%`, backgroundColor: tint(r.direct) }}
-                  />
-                </View>
-                <Text style={styles.title}>{r.direct} ›</Text>
-              </Pressable>
-            ))}
-        </Card>
         <Muted>
           Stima basata sulle associazioni degli esercizi. Una serie può coinvolgere più gruppi muscolari. Le serie
           indirette sono indicate a parte.
         </Muted>
       </ScrollView>
-      <Modal visible={!!panel} onRequestClose={close} animationType="fade" statusBarTranslucent>
-        <View style={[styles.sheet, { paddingTop: safe.top + 6, paddingBottom: safe.bottom + 8 }]}>
+      <Modal
+        visible={!!panel}
+        onRequestClose={() => (panel?.kind === 'muscle' && backRef.current ? backRef.current() : close())}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+      >
+        <View
+          style={
+            panel?.kind === 'muscle'
+              ? { flex: 1 }
+              : [styles.sheet, { paddingTop: safe.top + 6, paddingBottom: safe.bottom + 8 }]
+          }
+        >
           {panel?.kind === 'muscle' ? (
-            <Detail {...panel} stats={stats} close={close} edit={openWeek} />
+            <Detail backRef={backRef} {...panel} stats={stats} close={close} edit={openWeek} />
           ) : (
             <ScrollView contentContainerStyle={styles.group}>
               <View style={styles.row}>
