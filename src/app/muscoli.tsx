@@ -90,7 +90,7 @@ function Detail({
   const closing = useRef(false);
   useEffect(() => {
     progress.set(withTiming(1, { duration: 640, easing: Easing.bezier(0.333, 0, 0.667, 1) }));
-    sheet.set(withDelay(190, withTiming(1, { duration: 420, easing: Easing.bezier(0.18, 0.84, 0.27, 1) })));
+    sheet.set(withDelay(340, withTiming(1, { duration: 420, easing: Easing.bezier(0.18, 0.84, 0.27, 1) })));
   }, [progress, sheet]);
   const dismiss = useCallback(() => {
     if (closing.current) return;
@@ -110,14 +110,15 @@ function Detail({
   }, [backRef, dismiss]);
   const reveal = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value * 2) }));
   const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (height - hero + 30) * (1 - sheet.value) }],
+    opacity: Math.min(1, sheet.value * 4),
+    transform: [{ translateY: (height - hero + 100) * (1 - sheet.value) }],
   }));
   const hud = useAnimatedStyle(() => ({ opacity: progress.value }));
   const dragY = useRef(0);
   return (
     <View style={{ flex: 1 }}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#090b0d' }, reveal]}>
-        <Canvas style={{ width, height: hero }}>
+        <Canvas style={{ width, height }}>
           <Fill>
             <RadialGradient c={vec(width * 0.5, hero * 0.7)} r={width * 0.79} colors={['#2b3637', '#0d1012']} />
           </Fill>
@@ -127,12 +128,12 @@ function Detail({
         <Figure source={focus.pose} width={width} stats={stats} camera={{ focus, progress, height, hero }} />
       )}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, reveal]}>
-        <Canvas style={{ width, height: hero }}>
+        <Canvas style={{ width, height }}>
           <Fill>
             <LinearGradient
               start={vec(0, 0)}
-              end={vec(0, hero)}
-              positions={[0, 0.13, 0.34, 0.78, 1]}
+              end={vec(0, height)}
+              positions={[0, 0.05, 0.15, 0.45, 0.86]}
               colors={['#0b0c0e', '#0b0c0e99', '#0b0c0e00', '#12161900', '#121619']}
             />
           </Fill>
