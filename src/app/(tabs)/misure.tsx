@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,7 +7,7 @@ import { showAlert } from '../../lib/alert';
 import { GymEmpty } from '../../components/GymMascot';
 import { LineChart } from '../../components/LineChart';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
-import { Card, Muted, SectionTitle } from '../../components/ui';
+import { Button, Card, Muted, SectionTitle } from '../../components/ui';
 import { dateKey, fmtLongDate, fmtNum, fmtShortDate, parseNum } from '../../lib/format';
 import { deleteMeasurement, getMeasurementByDate, listMeasurements, MEASUREMENT_FIELDS, saveMeasurement } from '../../lib/repo';
 import { syncInBackground } from '../../lib/sheets';
@@ -152,6 +152,7 @@ export default function MeasurementsScreen() {
   // saved, and every day stays reachable by scrolling.
   const header = (
     <>
+      <Button title="Mappa muscolare" icon="body-outline" variant="secondary" onPress={() => router.push('/muscoli')} style={{ marginBottom: S[4] }} />
       <Card>
         <View style={styles.dateRow}>
           <Pressable onPress={() => { haptic('selection'); changeDay(-1); }} style={styles.arrow} accessibilityRole="button" accessibilityLabel="Giorno precedente">

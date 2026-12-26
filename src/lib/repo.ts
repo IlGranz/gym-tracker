@@ -111,6 +111,7 @@ export function renameRoutine(id: number, name: string) {
 
 /** Deletes a routine. Past workouts keep their data but lose the link. */
 export function deleteRoutine(id: number) {
+  setSetting('muscles.week.' + id, null);
   db.runSync('DELETE FROM routines WHERE id = ?', id);
 }
 
