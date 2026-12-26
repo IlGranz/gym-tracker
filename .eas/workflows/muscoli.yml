@@ -10,4 +10,4 @@ jobs:
     params:
       branch: dev-muscoli-pr14-4702191
       platform: android
-      message: "Muscoli V3 · Revisione 2"
+      message: "Muscoli V3 · Revisione 3 HD"
