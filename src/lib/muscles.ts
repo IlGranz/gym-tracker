@@ -1,6 +1,6 @@
 import { getSetting, listRoutines, routineItems, setSetting } from './repo';
 
-// Frame channel G stores index + 1. Index zero is untracked anatomy.
+// Each region of the 3D body (assets/muscles/body.json) names one of these. Index zero is untracked anatomy.
 export const muscles = [
   '',
   'Pettorali',

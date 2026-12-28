@@ -50,7 +50,8 @@
         }
       ],
       "./plugins/with-dev-variant",
-      "./plugins/with-launcher-icons"
+      "./plugins/with-launcher-icons",
+      "expo-asset"
     ],
     "extra": {
       "eas": {

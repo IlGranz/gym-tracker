@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import {
   type DimensionValue,
+  type ScrollViewInstance,
   Modal,
   Pressable,
   ScrollView,
@@ -26,7 +27,7 @@ import { QChip, QIconButton, qText } from 'quiete';
 import { useTopBarSpace } from '../components/AppHeader';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
 import { Button, Card, Muted, SectionTitle } from '../components/ui';
-import { Figure, MuscleBody, type Focus } from '../components/MuscleBody';
+import { MuscleBody, MuscleCloseUp, type Focus } from '../components/MuscleBody';
 import {
   ids,
   loadWeek,
@@ -87,17 +88,25 @@ function Detail({
   const hero = height * (height < 620 ? 0.45 : 0.42);
   const progress = useSharedValue(0),
     sheet = useSharedValue(0);
-  const closing = useRef(false);
-  useEffect(() => {
+  const [closing, setClosing] = useState(false);
+  // Starts together with the camera, when the 3D surface has its first picture.
+  const opened = useRef(false);
+  const open = useCallback(() => {
+    if (opened.current) return;
+    opened.current = true;
     progress.set(withTiming(1, { duration: 640, easing: Easing.bezier(0.333, 0, 0.667, 1) }));
-    sheet.set(withDelay(340, withTiming(1, { duration: 420, easing: Easing.bezier(0.18, 0.84, 0.27, 1) })));
+    sheet.set(withDelay(300, withTiming(1, { duration: 420, easing: Easing.bezier(0.18, 0.84, 0.27, 1) })));
   }, [progress, sheet]);
+  useEffect(() => {
+    const fallback = setTimeout(open, 900);
+    return () => clearTimeout(fallback);
+  }, [open]);
   const dismiss = useCallback(() => {
-    if (closing.current) return;
-    closing.current = true;
+    setClosing(true);
+    opened.current = true;
     sheet.set(withTiming(0, { duration: 250 }));
     progress.set(
-      withTiming(0, { duration: 350, easing: Easing.bezier(0.333, 0, 0.667, 1) }, (done) => {
+      withTiming(0, { duration: 380, easing: Easing.bezier(0.333, 0, 0.667, 1) }, (done) => {
         if (done) runOnJS(close)();
       }),
     );
@@ -124,9 +133,16 @@ function Detail({
           </Fill>
         </Canvas>
       </Animated.View>
-      {focus && (
-        <Figure source={focus.pose} width={width} stats={stats} camera={{ focus, progress, height, hero }} />
-      )}
+      <MuscleCloseUp
+        id={id}
+        focus={focus}
+        stats={stats}
+        width={width}
+        height={height}
+        area={{ x: 0, y: safe.top + 44, width, height: hero - safe.top - 62 }}
+        closing={closing}
+        onReady={open}
+      />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, reveal]}>
         <Canvas style={{ width, height }}>
           <Fill>
@@ -306,10 +322,9 @@ export default function MusclesScreen() {
   const [week, setWeek] = useState(loadWeek);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [mapping, setMapping] = useState(false);
-  const choose = useRef<(id: number) => void>(() => {});
-  const ready = useCallback((fn: (id: number) => void) => {
-    choose.current = fn;
-  }, []);
+  const page = useRef<ScrollViewInstance>(null);
+  // The page must not scroll while a finger turns or zooms the body.
+  const hold = useCallback((held: boolean) => page.current?.setNativeProps?.({ scrollEnabled: !held }), []);
   const pick = useCallback((focus: Focus) => setPanel({ kind: 'muscle', id: focus.id, focus }), []);
   useFocusEffect(
     useCallback(() => {
@@ -346,6 +361,7 @@ export default function MusclesScreen() {
   return (
     <>
       <ScrollView
+        ref={page}
         contentContainerStyle={[styles.group, { paddingTop: top, paddingBottom: safe.bottom + bottom + 24 }]}
       >
         <Card
@@ -366,7 +382,7 @@ export default function MusclesScreen() {
               onPress={() =>
                 Alert.alert(
                   'Settimana tipo',
-                  'Tocca le schede per includerle o escluderle. Con la matita imposti la frequenza. Il colore indica le serie dirette. Trascina il corpo per ruotarlo e tocca un muscolo per vedere gli esercizi.',
+                  'Tocca le schede per includerle o escluderle. Con la matita imposti la frequenza. Il colore indica le serie dirette. Trascina il corpo per ruotarlo, usa due dita per ingrandirlo e tocca un muscolo per vedere gli esercizi.',
                 )
               }
             />
@@ -416,7 +432,7 @@ export default function MusclesScreen() {
             ))}
           </View>
           <View style={{ marginHorizontal: -8 }}>
-            <MuscleBody stats={stats} onPick={pick} onReady={ready} />
+            <MuscleBody stats={stats} onPick={pick} onHold={hold} />
           </View>
           <View
             style={[
@@ -447,10 +463,7 @@ export default function MusclesScreen() {
                 key={r.id}
                 accessibilityRole="button"
                 style={[styles.row, { minHeight: 48 }]}
-                onPress={() => {
-                  setPanel({ kind: 'muscle', id: r.id });
-                  choose.current(r.id);
-                }}
+                onPress={() => setPanel({ kind: 'muscle', id: r.id })}
               >
                 <Text style={styles.label}>{r.name}</Text>
                 <View style={styles.track}>
@@ -498,6 +511,10 @@ export default function MusclesScreen() {
         <Muted>
           Stima basata sulle associazioni degli esercizi. Una serie può coinvolgere più gruppi muscolari. Le serie
           indirette sono indicate a parte.
+        </Muted>
+        <Muted>
+          Modello 3D basato su BodyParts3D, © The Database Center for Life Science, licenza CC BY 4.0, modificato, e su
+          Human Base Meshes di Blender Studio, CC0.
         </Muted>
       </ScrollView>
       <Modal
