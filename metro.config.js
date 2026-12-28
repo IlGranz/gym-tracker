@@ -9,6 +9,9 @@ checkInstalledDeps(__dirname);
 
 const config = getDefaultConfig(__dirname);
 
+// The muscle map's 3D model (assets/muscles/body.bin).
+config.resolver.assetExts.push('bin');
+
 if (!config.resolver.assetExts.includes('wasm')) {
   config.resolver.assetExts.push('wasm');
 }

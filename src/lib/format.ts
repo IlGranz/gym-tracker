@@ -12,6 +12,16 @@ export function fmtNum(n: number | null | undefined): string {
   return String(Math.round(n * 100) / 100);
 }
 
+/** "9 dic": day and month only. */
+export function fmtDayMonth(ts: number): string {
+  return new Date(ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+}
+
+/** Italian decimals, at most `digits` of them: 93.5 -> "93,5". */
+export function fmtDecimal(n: number, digits = 1): string {
+  return String(Number(n.toFixed(digits))).replace('.', ',');
+}
+
 /** Parses user input, accepting both "82.5" and "82,5". Empty -> null. */
 export function parseNum(s: string): number | null {
   const t = s.trim().replace(',', '.');

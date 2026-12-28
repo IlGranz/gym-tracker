@@ -13,11 +13,14 @@ export const LineChart = memo(function LineChart({
   points,
   height = 160,
   unit = '',
+  digits = 1,
   color = C.accentInk,
 }: {
   points: ChartPoint[];
   height?: number;
   unit?: string;
+  /** Decimals of the min and max labels. */
+  digits?: number;
   color?: string;
 }) {
   const [width, setWidth] = useState(0);
@@ -51,11 +54,11 @@ export const LineChart = memo(function LineChart({
     <View>
       <View style={styles.yLabels}>
         <Text style={styles.label}>
-          max {fmtNum(Math.round(Math.max(...ys) * 10) / 10)}
+          max {fmtNum(Number(Math.max(...ys).toFixed(digits)))}
           {unit}
         </Text>
         <Text style={styles.label}>
-          min {fmtNum(Math.round(Math.min(...ys) * 10) / 10)}
+          min {fmtNum(Number(Math.min(...ys).toFixed(digits)))}
           {unit}
         </Text>
       </View>
