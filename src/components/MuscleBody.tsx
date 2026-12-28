@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { QIconButton } from 'quiete';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import {
   closeUp,
@@ -14,7 +14,6 @@ import {
   type Camera,
   type Rect,
 } from '../lib/body3d';
-import type { Summary } from '../lib/muscles';
 import { C } from '../lib/theme';
 import { BodyCanvas, regionColors } from './BodyCanvas';
 import { BodyScene, easeInOut, easeOut, loadBody } from './bodyScene';
@@ -85,11 +84,12 @@ class BodyMap extends BodyScene {
 }
 
 export function MuscleBody({
-  stats,
+  colors,
   onPick,
   onHold,
 }: {
-  stats: Summary;
+  /** One color per muscle group; a new list fades in on the model already on screen. */
+  colors: string[];
   onPick: (f: Focus) => void;
   onHold?: (held: boolean) => void;
 }) {
@@ -102,7 +102,7 @@ export function MuscleBody({
   useEffect(() => {
     if (width) map.resize(width, height);
   }, [map, width, height]);
-  useEffect(() => map.setColors(regionColors(stats)), [map, stats]);
+  useEffect(() => map.setColors(regionColors(colors)), [map, colors]);
   return (
     <View>
       <View
@@ -206,21 +206,35 @@ export function MuscleBody({
 class CloseUp extends BodyScene {
   private start: BodyView | null = null;
   private light = 0;
-  open(id: number, area: Rect, stats: Summary, focus?: Focus) {
+  private id = 0;
+  private groups: string[] = [];
+  private lit?: string;
+  /** Colors of the muscles; once the page is open a change fades in place. */
+  paint(id: number, groups: string[], lit: string | undefined, animate: boolean) {
+    this.id = id;
+    this.groups = groups;
+    this.lit = lit;
+    if (animate) this.show(true);
+  }
+  private show(animate: boolean) {
+    this.setColors(regionColors(this.groups, { group: this.id, amount: this.light, lit: this.lit }), animate);
+  }
+  open(id: number, area: Rect, focus?: Focus) {
     this.start = focus?.origin ?? { rect: area, camera: wholeBody(area, seenFromBehind(id) ? Math.PI : 0) };
     const goal = { rect: area, camera: closeUp(id, area, focus?.side) };
-    this.fly(this.start, goal, 1, id, stats, 680);
+    this.fly(this.start, goal, 1, 680);
   }
-  close(id: number, stats: Summary) {
-    if (this.start && this.views[0]) this.fly({ ...this.views[0] }, this.start, 0, id, stats, 380);
+  close() {
+    if (this.start && this.views[0]) this.fly({ ...this.views[0] }, this.start, 0, 380);
   }
-  private fly(a: BodyView, b: BodyView, light: number, id: number, stats: Summary, ms: number) {
+  private fly(a: BodyView, b: BodyView, light: number, ms: number) {
     const from = this.light;
     this.spin = 0;
+    this.cancel('colors');
     const step = (t: number) => {
       this.views = [{ camera: mixCamera(a.camera, b.camera, t), rect: mixRect(a.rect, b.rect, t) }];
       this.light = from + (light - from) * t;
-      this.setColors(regionColors(stats, { group: id, amount: this.light }), false);
+      this.show(false);
     };
     step(0);
     this.tween('fly', ms, easeInOut, step);
@@ -230,7 +244,8 @@ class CloseUp extends BodyScene {
 export function MuscleCloseUp({
   id,
   focus,
-  stats,
+  colors,
+  lit,
   width,
   height,
   area,
@@ -239,7 +254,9 @@ export function MuscleCloseUp({
 }: {
   id: number;
   focus?: Focus;
-  stats: Summary;
+  colors: string[];
+  /** Color of the muscle in focus; the usual green when missing. */
+  lit?: string;
   width: number;
   height: number;
   area: Rect;
@@ -247,15 +264,21 @@ export function MuscleCloseUp({
   onReady: () => void;
 }) {
   const [scene] = useState(() => new CloseUp());
+  const ready = useRef(false);
   const start = useCallback(() => {
     scene.resizeTo(width, height);
-    scene.open(id, area, stats, focus);
+    scene.paint(id, colors, lit, false);
+    scene.open(id, area, focus);
+    ready.current = true;
     onReady();
     // The flight starts once, from the values the page opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
   useEffect(() => {
-    if (closing) scene.close(id, stats);
+    if (ready.current) scene.paint(id, colors, lit, true);
+  }, [scene, id, colors, lit]);
+  useEffect(() => {
+    if (closing) scene.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);
   return (

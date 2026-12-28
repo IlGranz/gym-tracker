@@ -101,5 +101,3 @@ export function summarize(week: Week) {
   });
 }
 export type Summary = ReturnType<typeof summarize>;
-export const palette = ['#f8e5cd', '#d1d4b0', '#a3b589', '#7d956a', '#556a48'];
-export const tint = (sets: number) => palette[sets === 0 ? 0 : sets <= 3 ? 1 : sets <= 6 ? 2 : sets <= 9 ? 3 : 4];

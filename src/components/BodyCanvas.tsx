@@ -2,23 +2,23 @@ import { GLView } from 'expo-gl';
 import { useEffect, useMemo, useRef } from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
 import { body, pan, pinch, wholeBody, type BodyView } from '../lib/body3d';
-import { muscles, tint, type Summary } from '../lib/muscles';
 import { BodyRenderer, BodyScene, loadBody } from './bodyScene';
 
-// The approved clay. Muscles without sets keep it, the others take the color of their volume.
-const IVORY = '#ebdccd',
-  HEAD = '#e6d5c3';
+/** The approved clay: muscles without sets keep it. */
+export const IVORY = '#ebdccd';
+const HEAD = '#e6d5c3';
 const channels = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 const linear = (v: number) => (v <= 10.3 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
 
-/** Color of every region, from the weekly sets. `focus` lights one group and dims the rest. */
-export function regionColors(stats: Summary, focus?: { group: number; amount: number }) {
-  const groups = muscles.map((_, id) => channels(id && stats[id].direct ? tint(stats[id].direct) : IVORY));
+/** Color of every region, from the color of each muscle group. `focus` lights one group and dims the rest. */
+export function regionColors(colors: string[], focus?: { group: number; amount: number; lit?: string }) {
+  const groups = colors.map((color, id) => channels(id ? color : IVORY));
+  const lit = focus?.lit ? channels(focus.lit) : [176, 205, 134];
   const out = new Float32Array(body.regions.length * 4);
   body.regions.forEach((region, i) => {
     const color = region.name === 'head' ? channels(HEAD) : groups[region.group];
     const goal =
-      region.group === focus?.group ? [176, 205, 134] : color.map((v, k) => v * 0.3 + [195, 179, 156][k] * 0.38);
+      region.group === focus?.group ? lit : color.map((v, k) => v * 0.3 + [195, 179, 156][k] * 0.38);
     for (let k = 0; k < 3; k++) out[i * 4 + k] = linear(color[k] + (goal[k] - color[k]) * (focus?.amount ?? 0));
     out[i * 4 + 3] = region.fibre;
   });

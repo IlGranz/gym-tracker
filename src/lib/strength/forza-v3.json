@@ -1,0 +1,837 @@
+{
+  "version": "3.0.0",
+  "name": "Quiete Gym · Forza",
+  "locale": "it-IT",
+  "scope": "Obiettivi sperimentali indipendenti per il profilo personale. Punti di gioco, senza valore di percentile o norma clinica.",
+  "levels": [
+    {
+      "label": "Principiante",
+      "minPoints": 0,
+      "color": "#ff706c"
+    },
+    {
+      "label": "Novizio",
+      "minPoints": 20,
+      "color": "#ffa355"
+    },
+    {
+      "label": "Intermedio",
+      "minPoints": 40,
+      "color": "#ffda54"
+    },
+    {
+      "label": "Esperto",
+      "minPoints": 60,
+      "color": "#60dfa7"
+    },
+    {
+      "label": "Avanzato",
+      "minPoints": 80,
+      "color": "#69c1ff"
+    },
+    {
+      "label": "Élite",
+      "minPoints": 100,
+      "color": "#c5a4ff"
+    }
+  ],
+  "unrated": "#8293A5",
+  "brightness": {
+    "base": 0.76,
+    "span": 0.24,
+    "elite": 1
+  },
+  "rules": {
+    "windowDays": 90,
+    "includeEnd": true,
+    "completedWorkoutsOnly": true,
+    "workSetsOnly": true,
+    "minReps": 1,
+    "maxRir": 2,
+    "missingRir": 0,
+    "markAssumedRir": true,
+    "maxEquivalentReps": 12,
+    "bodyweightLookbackDays": 14,
+    "allowFuture": false,
+    "bodyweightRefKg": 85,
+    "exponent": [
+      2,
+      3
+    ],
+    "thresholdFormula": "threshold85 * (bodyweightKg / 85) ** (2/3)",
+    "epley": "r = reps + RIR; maxKg = r == 1 ? loadKg : loadKg * (1 + r / 30)",
+    "pointsAtKnots": [
+      0,
+      20,
+      40,
+      60,
+      80,
+      100
+    ],
+    "interpolation": "linear_clamped",
+    "roundOnlyForDisplay": true,
+    "best": "max_points_per_exercise_then_latest",
+    "missing": "unrated",
+    "normalization": "Per epley aggiungere 0 alle cinque soglie scalate come prima ascissa. Non scalare le ripetizioni.",
+    "machineFactor": 1,
+    "compareSameSetupOnly": true,
+    "includeMachines": true,
+    "includeCables": true
+  },
+  "pullup": {
+    "free": {
+      "metric": "completed_strict_reps",
+      "knots": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          20
+        ],
+        [
+          7,
+          40
+        ],
+        [
+          12,
+          60
+        ]
+      ],
+      "cap": 60
+    },
+    "weighted": {
+      "metric": "actual_added_kg",
+      "knots85": [
+        [
+          0,
+          40
+        ],
+        [
+          10,
+          60
+        ],
+        [
+          25,
+          80
+        ],
+        [
+          45,
+          100
+        ]
+      ],
+      "scaleAddedKg": true,
+      "minCompletedReps": 1,
+      "positiveLoadOnly": true
+    },
+    "use": "Massimo dei due percorsi. Nessun bonus Epley o RIR. Niente limite di 12 ripetizioni per le trazioni. A zero zavorra usare solo il percorso libero. Escludere assistite e negative."
+  },
+  "cableCrunch": {
+    "default": "personal_only",
+    "enableIf": "confirmed_1_to_1_and_same_setup",
+    "unknownRatio": "personal_only",
+    "otherRatio": "personal_only",
+    "flag": "Stima specifica della macchina"
+  },
+  "personal": {
+    "reference": "Mediana delle migliori prestazioni delle prime 3 sedute comparabili fino alla data selezionata",
+    "display": "Variazione percentuale dalla base, senza punti. Per trazioni assistite usare ripetizioni effettive a parità di elastico. Se manca la base mostrare solo il diario."
+  },
+  "equipment": {
+    "BB": "Bilanciere, kg totali",
+    "DB": "Manubrio singolo in kg",
+    "C": "Cavo, kg indicati sulla colonna",
+    "M": "Macchina, kg registrati",
+    "U": "Da identificare",
+    "BAND": "Elastico",
+    "BW": "Corpo libero e zavorra"
+  },
+  "muscleNames": [
+    "",
+    "Pettorali",
+    "Dorsali",
+    "Dorso alto",
+    "Deltoidi anteriori",
+    "Deltoidi laterali",
+    "Deltoidi posteriori",
+    "Bicipiti",
+    "Tricipiti",
+    "Avambracci",
+    "Addominali",
+    "Obliqui",
+    "Quadricipiti",
+    "Femorali",
+    "Glutei",
+    "Polpacci",
+    "Adduttori"
+  ],
+  "firstEligible": {
+    "1": [
+      "bench",
+      "pec_fly",
+      "cable_fly"
+    ],
+    "2": [
+      "pullup",
+      "lat_pulldown",
+      "lat_one"
+    ],
+    "3": [
+      "db_row",
+      "machine_row",
+      "pulley_medium",
+      "pulley_wide"
+    ],
+    "4": [
+      "military",
+      "db_press",
+      "smith_press"
+    ],
+    "5": [
+      "db_lateral",
+      "cable_lateral"
+    ],
+    "6": [
+      "reverse_cable"
+    ],
+    "7": [
+      "incline_curl",
+      "cable_curl",
+      "cable_hammer",
+      "incline_cable_curl"
+    ],
+    "8": [
+      "skullcrusher",
+      "pushdown",
+      "cable_triceps_bench"
+    ],
+    "10": [
+      "cable_crunch"
+    ],
+    "11": [
+      "pallof"
+    ],
+    "15": [
+      "seated_calf"
+    ]
+  },
+  "weighted": {
+    "12": {
+      "leg_press": 0.6,
+      "leg_extension": 0.4
+    },
+    "13": {
+      "lying_curl": 0.5,
+      "seated_curl": 0.5
+    }
+  },
+  "renormalizeMissing": true,
+  "exercises": [
+    {
+      "id": "bench",
+      "name": "Panca piana",
+      "muscle": 1,
+      "equipment": "BB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        55,
+        85,
+        105,
+        130,
+        165
+      ]
+    },
+    {
+      "id": "bench_light",
+      "name": "Panca leggera",
+      "muscle": 1,
+      "equipment": "BB",
+      "mode": "detail_only",
+      "metric": "epley",
+      "thresholds85Kg": [
+        55,
+        85,
+        105,
+        130,
+        165
+      ],
+      "note": "Panca tecnica, solo dettaglio"
+    },
+    {
+      "id": "lat_pulldown",
+      "name": "Lat machine",
+      "muscle": 2,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        45,
+        75,
+        95,
+        120,
+        155
+      ]
+    },
+    {
+      "id": "cable_fly",
+      "name": "Croci ai cavi",
+      "muscle": 1,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        7,
+        14,
+        20,
+        28,
+        38
+      ],
+      "note": "Carico per lato"
+    },
+    {
+      "id": "pulley_medium",
+      "name": "Pulley presa media",
+      "muscle": 3,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        45,
+        75,
+        100,
+        125,
+        155
+      ]
+    },
+    {
+      "id": "military",
+      "name": "Military press",
+      "muscle": 4,
+      "equipment": "BB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        30,
+        50,
+        65,
+        80,
+        105
+      ],
+      "confirmVariant": true,
+      "note": "Bilanciere libero in piedi"
+    },
+    {
+      "id": "cable_lateral",
+      "name": "Alzate laterali cavo",
+      "muscle": 5,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        4,
+        8,
+        11,
+        15,
+        20
+      ]
+    },
+    {
+      "id": "leg_extension",
+      "name": "Leg extension",
+      "muscle": 12,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        60,
+        95,
+        125,
+        155,
+        195
+      ],
+      "machine": "Technogym"
+    },
+    {
+      "id": "seated_curl",
+      "name": "Leg curl",
+      "muscle": 13,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        38,
+        65,
+        82,
+        105,
+        135
+      ],
+      "machine": "Technogym",
+      "note": "Technogym seduto"
+    },
+    {
+      "id": "incline_curl",
+      "name": "Curl su panca",
+      "muscle": 7,
+      "equipment": "DB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        11,
+        18,
+        23,
+        29,
+        37
+      ],
+      "confirmVariant": true,
+      "note": "Curl inclinato con manubri"
+    },
+    {
+      "id": "cable_triceps_bench",
+      "name": "Tricipiti cavo panca",
+      "muscle": 8,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        16,
+        28,
+        40,
+        52,
+        68
+      ],
+      "confirmVariant": true,
+      "note": "Verificare variante del movimento"
+    },
+    {
+      "id": "cable_curl",
+      "name": "Curl cavo",
+      "muscle": 7,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        15,
+        26,
+        36,
+        47,
+        62
+      ]
+    },
+    {
+      "id": "cable_crunch",
+      "name": "Crunch al cavo",
+      "muscle": 10,
+      "equipment": "C",
+      "mode": "conditional",
+      "metric": "epley",
+      "thresholds85Kg": [
+        40,
+        70,
+        90,
+        120,
+        160
+      ]
+    },
+    {
+      "id": "lat_one",
+      "name": "Lat machine singola",
+      "muscle": 2,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        20,
+        38,
+        50,
+        65,
+        85
+      ],
+      "note": "Un braccio"
+    },
+    {
+      "id": "leg_press",
+      "name": "Leg press",
+      "muscle": 12,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        90,
+        155,
+        205,
+        270,
+        350
+      ],
+      "machine": "Lacertosus Club Line",
+      "note": "Lacertosus Club Line, solo dischi. Nessuna correzione √2"
+    },
+    {
+      "id": "lying_curl",
+      "name": "Leg curl sdraiato",
+      "muscle": 13,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        35,
+        60,
+        78,
+        100,
+        125
+      ],
+      "machine": "Panatta Monolith",
+      "note": "Panatta Monolith sdraiato"
+    },
+    {
+      "id": "incline_cable_curl",
+      "name": "Curl su panca cavo",
+      "muscle": 7,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        6,
+        11,
+        16,
+        22,
+        30
+      ],
+      "confirmVariant": true,
+      "note": "Un braccio"
+    },
+    {
+      "id": "triceps_unknown",
+      "name": "Tricipiti",
+      "muscle": 8,
+      "equipment": "U",
+      "mode": "personal_only",
+      "metric": "personal"
+    },
+    {
+      "id": "seated_calf",
+      "name": "Polpacci",
+      "muscle": 15,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        50,
+        85,
+        115,
+        155,
+        210
+      ],
+      "machine": "Calf seduto",
+      "note": "Calf seduto"
+    },
+    {
+      "id": "pec_fly",
+      "name": "Pec fly",
+      "muscle": 1,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        26,
+        48,
+        68,
+        90,
+        120
+      ]
+    },
+    {
+      "id": "db_row",
+      "name": "Rematore manubri",
+      "muscle": 3,
+      "equipment": "DB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        20,
+        38,
+        48,
+        62,
+        80
+      ],
+      "confirmVariant": true,
+      "note": "Per la forza usare dorso alto come nella V2, senza modificare il volume"
+    },
+    {
+      "id": "skullcrusher",
+      "name": "Skullcrusher",
+      "muscle": 8,
+      "equipment": "BB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        20,
+        32,
+        43,
+        56,
+        72
+      ],
+      "confirmVariant": true,
+      "note": "Bilanciere incluso"
+    },
+    {
+      "id": "bench_pause",
+      "name": "Panca 2 fermi",
+      "muscle": 1,
+      "equipment": "BB",
+      "mode": "detail_only",
+      "metric": "epley",
+      "thresholds85Kg": [
+        50,
+        78,
+        96,
+        120,
+        150
+      ],
+      "note": "Due fermi, solo dettaglio"
+    },
+    {
+      "id": "pulley_wide",
+      "name": "Pulley prona larga",
+      "muscle": 3,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        40,
+        68,
+        90,
+        115,
+        145
+      ]
+    },
+    {
+      "id": "db_press",
+      "name": "Shoulder press",
+      "muscle": 4,
+      "equipment": "DB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        14,
+        24,
+        32,
+        42,
+        55
+      ],
+      "confirmVariant": true,
+      "note": "Manubri da seduto"
+    },
+    {
+      "id": "lateral_unknown",
+      "name": "Croci alzate laterali",
+      "muscle": null,
+      "equipment": "U",
+      "mode": "personal_only",
+      "metric": "personal"
+    },
+    {
+      "id": "reverse_cable",
+      "name": "Croci inverse cavi",
+      "muscle": 6,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        4,
+        7,
+        10,
+        14,
+        19
+      ]
+    },
+    {
+      "id": "smith_press",
+      "name": "Military press multipower",
+      "muscle": 4,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        25,
+        45,
+        62,
+        78,
+        100
+      ]
+    },
+    {
+      "id": "band_pullup",
+      "name": "Trazioni con elastico",
+      "muscle": 2,
+      "equipment": "BAND",
+      "mode": "personal_only",
+      "metric": "personal",
+      "note": "Confrontare solo a parità di assistenza"
+    },
+    {
+      "id": "pullup",
+      "name": "Trazioni",
+      "muscle": 2,
+      "equipment": "BW",
+      "mode": "eligible",
+      "metric": "pullup",
+      "aliases": [
+        "Trazioni zavorrate",
+        "Trazioni libere"
+      ]
+    },
+    {
+      "id": "pushdown",
+      "name": "Pushdown cavi",
+      "muscle": 8,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        16,
+        28,
+        38,
+        50,
+        65
+      ]
+    },
+    {
+      "id": "cable_hammer",
+      "name": "Hammer curl cavo",
+      "muscle": 7,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        8,
+        14,
+        19,
+        25,
+        33
+      ]
+    },
+    {
+      "id": "pallof",
+      "name": "Palloff press",
+      "muscle": 11,
+      "equipment": "C",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        10,
+        18,
+        26,
+        34,
+        45
+      ],
+      "confirmVariant": true,
+      "note": "Ripetizioni per lato, carico indicato sulla colonna",
+      "aliases": [
+        "Pallof press"
+      ]
+    },
+    {
+      "id": "machine_row",
+      "name": "Rematore macchina",
+      "muscle": 3,
+      "equipment": "M",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        45,
+        78,
+        105,
+        135,
+        170
+      ]
+    },
+    {
+      "id": "row_unknown",
+      "name": "Rematore presa 5",
+      "muscle": 3,
+      "equipment": "U",
+      "mode": "personal_only",
+      "metric": "personal"
+    },
+    {
+      "id": "db_lateral",
+      "name": "Alzate laterali manubri",
+      "muscle": 5,
+      "equipment": "DB",
+      "mode": "eligible",
+      "metric": "epley",
+      "thresholds85Kg": [
+        8,
+        14,
+        18,
+        24,
+        31
+      ],
+      "note": "Un manubrio per lato",
+      "aliases": [
+        "Alzate laterali con manubri"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "bench",
+      "bw": 85,
+      "kg": 85,
+      "reps": 3,
+      "rir": 0,
+      "expectedMaxKg": 93.5,
+      "expectedPoints": 48.5
+    },
+    {
+      "id": "bench",
+      "bw": 84.4,
+      "kg": 85,
+      "reps": 3,
+      "rir": 0,
+      "expectedPoints": 48.943
+    },
+    {
+      "id": "db_lateral",
+      "bw": 85,
+      "kg": 12,
+      "reps": 12,
+      "rir": 0,
+      "expectedPoints": 54
+    },
+    {
+      "id": "leg_press",
+      "bw": 85,
+      "kg": 135,
+      "reps": 6,
+      "rir": 1,
+      "expectedPoints": 44.6
+    },
+    {
+      "id": "pullup",
+      "bw": 85,
+      "kg": 0,
+      "reps": 5,
+      "rir": 1,
+      "expectedPoints": 30
+    },
+    {
+      "id": "pullup",
+      "bw": 85,
+      "kg": 0,
+      "reps": 12,
+      "rir": 0,
+      "expectedPoints": 60
+    },
+    {
+      "id": "pullup",
+      "bw": 85,
+      "kg": 25,
+      "reps": 1,
+      "rir": 0,
+      "expectedPoints": 80
+    }
+  ]
+}
