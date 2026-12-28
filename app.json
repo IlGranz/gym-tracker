@@ -51,6 +51,7 @@
       ],
       "./plugins/with-dev-variant",
       "./plugins/with-launcher-icons",
+      "./plugins/with-gl-keep",
       "expo-asset"
     ],
     "extra": {
