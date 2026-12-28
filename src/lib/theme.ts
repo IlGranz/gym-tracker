@@ -17,6 +17,10 @@ export const APP_THEMES: { name: AppThemeName; label: string }[] = [
   { name: 'gymYellow', label: 'Giallo' },
 ];
 const DEFAULT_THEME: AppThemeName = 'gymBlue';
+
+// The user's own tint: boxes a touch bluer than Quiete's gymBlue (#14171a and #1d2125). Set on the shared
+// tokens, before anything reads a color, so that Quiete's components get it too.
+Object.assign(qTokens.themes.gymBlue, { surface: '#14181d', surfaceRaised: '#1d2228' });
 const KEY = 'theme';
 
 let current: AppThemeName | null = null;

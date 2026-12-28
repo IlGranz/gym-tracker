@@ -8,6 +8,7 @@ import { fmtAgo, fmtNum } from '../../lib/format';
 import { exerciseOverviews, type ExerciseOverview } from '../../lib/stats';
 import { C, S, themed } from '../../lib/theme';
 import { QCard, QField, qTabBarSpace, qText } from 'quiete';
+import { valueText } from '../../components/ui';
 import { useTopBarSpace } from '../../components/AppHeader';
 
 export default function RecordsScreen() {
@@ -88,6 +89,6 @@ const styles = themed(() => StyleSheet.create({
   name: { ...qText.headline, color: C.ink },
   meta: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   values: { flexDirection: 'row', gap: S[4] },
-  bigValue: { ...qText.numberMd, color: C.accentInk, fontVariant: ['tabular-nums'] },
+  bigValue: { ...valueText, color: C.accentInk, fontVariant: ['tabular-nums'] },
   bigLabel: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted },
 }));

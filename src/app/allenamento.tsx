@@ -8,7 +8,7 @@ import { showAlert } from '../lib/alert';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RestTimerBar } from '../components/RestTimerBar';
-import { breath, Button, Placeholder } from '../components/ui';
+import { breath, Button, Placeholder, valueText } from '../components/ui';
 import { WorkoutEditor, type SetCompletedInfo, type WorkoutStats } from '../components/WorkoutEditor';
 import { fmtClock, fmtDuration, fmtVolume } from '../lib/format';
 import { activeWorkout, deleteWorkout, finishWorkout, getSetting, SETTING_KEEP_AWAKE, workoutSets } from '../lib/repo';
@@ -261,7 +261,7 @@ const styles = themed(() => StyleSheet.create({
     paddingHorizontal: S[4],
     ...clay.base,
   },
-  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statValue: { ...valueText, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
   discard: { alignItems: 'center', marginTop: S[4] },
   summaryActions: { flexDirection: 'row', gap: S[3], marginTop: S[5] },

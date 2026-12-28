@@ -208,7 +208,7 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.switchRow}>
                 <Text style={[styles.switchTitle, { flex: 1 }]}>Recupero</Text>
-                <QStepper value={newRest} min={15} step={15} format={fmtRest} label="recupero" minusLabel="Meno recupero" plusLabel="Più recupero" onChange={setNewRest} />
+                <QStepper roll value={newRest} min={15} step={15} format={fmtRest} label="recupero" minusLabel="Meno recupero" plusLabel="Più recupero" onChange={setNewRest} />
               </View>
               <Button title="Aggiungi esercizio" small block onPress={addExercise} />
             </View>

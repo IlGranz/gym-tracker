@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Calendar } from '../../components/Calendar';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
-import { breath, Card, SectionTitle } from '../../components/ui';
+import { breath, Card, SectionTitle, valueText } from '../../components/ui';
 import { WorkoutListItem } from '../../components/WorkoutListItem';
 import { dateKey, fmtLongDate, fmtVolume, MONTHS } from '../../lib/format';
 import { listWorkoutSummaries } from '../../lib/stats';
@@ -97,6 +97,6 @@ const styles = themed(() => StyleSheet.create({
   content: { padding: S[4], paddingBottom: S[6] },
   stats: { flexDirection: 'row', gap: S[4], marginTop: S[5] },
   stat: { flex: 1, backgroundColor: C.surface, borderRadius: R.lg, paddingVertical: S[3], paddingHorizontal: S[4], ...clay.base },
-  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statValue: { ...valueText, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted, marginTop: 2 },
 }));

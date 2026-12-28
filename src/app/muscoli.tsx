@@ -8,6 +8,7 @@ import { useTopBarSpace } from '../components/AppHeader';
 import { useActiveBarSpace } from '../components/ActiveWorkoutBar';
 import { IVORY } from '../components/BodyCanvas';
 import { Calendar } from '../components/Calendar';
+import { Legend, VOLUME_LEGEND } from '../components/Legend';
 import { MuscleBody, type Focus } from '../components/MuscleBody';
 import { MuscleDetail, PlannedDetail, VolumeDetail } from '../components/MuscleDetail';
 import { StrengthDetail, whyGrey } from '../components/StrengthDetail';
@@ -76,24 +77,6 @@ const MuscleList = memo(function MuscleList({ bars, onOpen }: { bars: Bar[]; onO
   );
 });
 
-const Legend = memo(function Legend({ items }: { items: { label: string; color: string }[] }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 12, rowGap: 6, minHeight: 56, alignContent: 'center',
-        borderTopWidth: 1, borderColor: '#ffffff09', paddingTop: 10,
-      }}
-    >
-      {items.map((i) => (
-        <View key={i.label} style={[styles.row, { gap: 5 }]}>
-          <View style={{ backgroundColor: i.color, width: 12, height: 12, borderRadius: 4 }} />
-          <Muted>{i.label}</Muted>
-        </View>
-      ))}
-    </View>
-  );
-});
-const VOLUME_LEGEND = [{ label: 'Nessuna', color: IVORY }, ...VOLUME_LEVELS.map((l) => ({ label: l.name, color: l.color }))];
 const STRENGTH_LEGEND = [...FORZA.levels.map((l) => ({ label: l.name, color: l.color })), { label: 'Non valutato', color: FORZA.unrated }];
 
 const load = () => {
@@ -250,7 +233,7 @@ export default function MusclesScreen() {
             gap: 10,
             paddingHorizontal: 14,
             paddingVertical: 10,
-            backgroundColor: '#141719',
+            backgroundColor: C.surface,
             borderRadius: 24,
           }}
         >

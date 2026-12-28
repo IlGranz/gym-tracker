@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, Muted, Placeholder } from '../../components/ui';
+import { Card, Muted, Placeholder, valueText } from '../../components/ui';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { WorkoutEditor } from '../../components/WorkoutEditor';
 import { fmtDuration, fmtLongDate, fmtSet, fmtTime, fmtVolume } from '../../lib/format';
@@ -124,7 +124,7 @@ const styles = themed(() => StyleSheet.create({
   content: { padding: S[4] },
   date: { ...qText.headline, color: C.ink, marginBottom: 2 },
   stats: { flexDirection: 'row', marginTop: S[4] },
-  statValue: { ...qText.numberMd, color: C.ink, fontVariant: ['tabular-nums'] },
+  statValue: { ...valueText, color: C.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...qText.caption, color: C.inkMuted },
   exRow: { flexDirection: 'row', alignItems: 'center', gap: S[1], marginBottom: S[2], minHeight: 32 },
   exName: { ...qText.headline, color: C.ink, flexShrink: 1 },

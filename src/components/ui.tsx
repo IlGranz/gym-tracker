@@ -12,6 +12,12 @@ export const breath = (i: number) =>
     .easing(qEase.soft)
     .delay(Math.min(i, 8) * qTokens.duration.stagger);
 
+/**
+ * A figure with its unit ("0 kg"): number-md in a taller line, because Android cuts the tail of the "g" at
+ * number-md's own 28. The negative margin gives the extra height back, so nothing around it moves.
+ */
+export const valueText: TextStyle = { ...qText.numberMd, lineHeight: 34, marginVertical: -3 };
+
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 

@@ -98,7 +98,7 @@ export function ActiveWorkoutBar() {
 }
 
 /** True while the keyboard is open: the bar steps aside instead of riding on top of it. */
-function useKeyboardShown(): boolean {
+export function useKeyboardShown(): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setShown(true));

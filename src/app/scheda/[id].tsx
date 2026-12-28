@@ -2,11 +2,12 @@ import { GymEmpty } from '../../components/GymMascot';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../../lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
+import { RoutineBodyPage, RoutineTotals } from '../../components/RoutineBody';
 import { Button, Muted, Placeholder } from '../../components/ui';
 import { fmtRest } from '../../lib/format';
 import {
@@ -19,6 +20,7 @@ import {
   routineItems,
   updateRoutineItem,
 } from '../../lib/repo';
+import { routineWeek } from '../../lib/routineVolume';
 import { C, R, S, themed } from '../../lib/theme';
 import { QCard, QDeleteButton, QField, QIconButton, QStepper, qFont, qText } from 'quiete';
 import type { RoutineItem } from '../../lib/types';
@@ -37,11 +39,15 @@ export default function RoutineEditorScreen() {
   const [routine] = useState(() => getRoutine(routineId));
   const [name, setName] = useState(routine?.name ?? '');
   const [items, setItems] = useState(() => routineItems(routineId));
+  const [week, setWeek] = useState(() => routineWeek(routineId));
   const [pickerOpen, setPickerOpen] = useState(false);
 
   if (!routine) return <Placeholder title="Scheda non trovata" text="Potrebbe essere stata eliminata." />;
 
-  const reload = () => setItems(routineItems(routineId));
+  const reload = () => {
+    setItems(routineItems(routineId));
+    setWeek(routineWeek(routineId));
+  };
 
   const saveName = () => {
     const trimmed = name.trim();
@@ -59,7 +65,7 @@ export default function RoutineEditorScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Stack.Screen options={{ title: name.trim() || 'Scheda' }} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topSpace, paddingBottom: insets.bottom + 40 + barSpace }]} keyboardShouldPersistTaps="handled">
+      <RoutineBodyPage sets={week.sets} unmapped={week.unmapped} top={topSpace} bottom={insets.bottom + barSpace}>
         <QField
           label="Nome"
           hint="Nome della scheda"
@@ -71,9 +77,7 @@ export default function RoutineEditorScreen() {
           }}
           onEndEditing={saveName}
         />
-        <Muted style={{ marginTop: S[2], marginBottom: S[5] }}>
-          {items.length} esercizi · {totalSets} serie
-        </Muted>
+        <RoutineTotals exercises={items.length} sets={totalSets} />
 
         {items.length === 0 ? <GymEmpty variant="pose" pose="welcome" title="Nessun esercizio" text="Aggiungi il primo qui sotto." /> : null}
         <View style={{ gap: S[4] }}>
@@ -113,7 +117,7 @@ export default function RoutineEditorScreen() {
           <Muted style={{ textAlign: 'center' }}>Gli allenamenti già fatti con questa scheda restano nello storico.</Muted>
           <QDeleteButton label="Elimina scheda" confirmLabel="Conferma" cancelLabel="Annulla" onConfirm={remove} />
         </View>
-      </ScrollView>
+      </RoutineBodyPage>
 
       <ExercisePicker
         visible={pickerOpen}
@@ -161,6 +165,7 @@ function ItemCard({
         <View style={styles.control}>
           <Text style={styles.controlLabel}>Serie</Text>
           <QStepper
+            roll
             value={item.sets}
             min={1}
             label="serie"
@@ -191,6 +196,7 @@ function ItemCard({
         <View style={styles.control}>
           <Text style={styles.controlLabel}>Recupero</Text>
           <QStepper
+            roll
             value={item.rest_sec}
             min={MIN_REST}
             step={REST_STEP}
@@ -207,7 +213,6 @@ function ItemCard({
 }
 
 const styles = themed(() => StyleSheet.create({
-  content: { padding: S[4] },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginBottom: S[3] },
   exName: { ...qText.headline, flex: 1, color: C.ink },
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: S[4] },

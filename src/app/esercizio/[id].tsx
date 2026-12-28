@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveBarSpace } from '../../components/ActiveWorkoutBar';
 import { GymEmpty } from '../../components/GymMascot';
 import { LineChart } from '../../components/LineChart';
-import { Card, Muted, Placeholder, SectionTitle } from '../../components/ui';
+import { Card, Muted, Placeholder, SectionTitle, valueText } from '../../components/ui';
 import { fmtNum, fmtSet, fmtShortDate } from '../../lib/format';
 import { getExercise, updateExercise } from '../../lib/repo';
 import { computeRecords, exerciseSessions, exerciseSets, type RecordEntry } from '../../lib/stats';
@@ -129,7 +129,7 @@ const styles = themed(() => StyleSheet.create({
     ...clay.base,
   },
   tileLabel: { ...qText.caption, ...qFont('700'), color: C.inkMuted },
-  tileValue: { ...qText.numberMd, color: C.accentInk, marginTop: S[1], fontVariant: ['tabular-nums'] },
+  tileValue: { ...valueText, color: C.accentInk, marginTop: S[1] - 3, fontVariant: ['tabular-nums'] },
   tileUnit: { ...qText.callout, ...qFont('600'), color: C.inkMuted },
   tileSub: { ...qText.caption, fontSize: 11, lineHeight: 14, color: C.inkMuted, marginTop: 2 },
   sessionTop: { flexDirection: 'row', justifyContent: 'space-between' },
